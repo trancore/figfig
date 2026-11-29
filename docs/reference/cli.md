@@ -12,7 +12,7 @@ description: figfig CLIのコマンド、引数、設定キー、終了コード
 | `figfig setup terminal --remove` | 共通ヘルパーを無効化・削除 |
 | `figfig setup zed` | `setup terminal`の互換コマンド（`--remove`も利用可能） |
 | `figfig init zsh` | zsh連携スクリプトを標準出力へ出力 |
-| `figfig permissions` | ヘルパーを起動し、macOSの権限を確認・要求 |
+| `figfig permissions` | macOSのアクセシビリティ権限を要求し、許可後にヘルパーを自動で再起動 |
 
 [導入ガイド](../getting-started/installation.md)に手順を記載しています。
 
@@ -78,4 +78,4 @@ figfig -V
 
 ## 終了コード
 
-通常終了は`0`、引数の不備・設定エラー・接続失敗などは`1`です。`doctor`は必要なアクセシビリティ権限が不足している場合や、カーソル位置取得に異常がある場合も`1`を返します。
+通常終了は`0`、引数の不備・設定エラー・接続失敗などは`1`です。`permissions`は許可を確認できない場合に`1`を返します。`doctor`は必須の権限や位置取得に問題がある場合に`1`を返します。VSCode・Cursorではアクセシビリティを許可済みなら、任意のInputMethodKitトラッカーが未設定でも`0`を返します。

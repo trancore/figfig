@@ -12,7 +12,7 @@ description: figfig commands, arguments, configuration keys, and exit codes.
 | `figfig setup terminal --remove` | Disable and remove the shared tracker |
 | `figfig setup zed` | Compatibility alias for `setup terminal` (also accepts `--remove`) |
 | `figfig init zsh` | Print the zsh integration script to standard output |
-| `figfig permissions` | Start the helper and check or request macOS permission |
+| `figfig permissions` | Request macOS Accessibility permission and restart the helper when access is granted |
 
 See the [installation guide](../getting-started/installation.md) for the full procedure.
 
@@ -78,4 +78,4 @@ Running figfig without arguments also displays help.
 
 ## Exit codes {#終了コード}
 
-Successful operations return `0`. Invalid arguments, settings errors, and connection failures return `1`. `doctor` also returns `1` when a required Accessibility permission is missing or cursor positioning is unavailable.
+Successful operations return `0`. Invalid arguments, settings errors, and connection failures return `1`. `permissions` returns `1` when it cannot confirm access. `doctor` returns `1` when a required permission or positioning mechanism is unavailable. In VSCode and Cursor, it returns `0` with Accessibility granted even when the optional InputMethodKit tracker is unconfigured.

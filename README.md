@@ -6,7 +6,7 @@ zshにFig風の補完ポップアップと、履歴に基づくインライン�
 
 **対象：macOS 13以降、zsh 5.9以降。** Terminal.app／iTerm2に加え、VSCode・Cursor・Zed・主要JetBrains IDEの内蔵ターミナルを識別します。エディタ連携の実機確認状況は[対応環境](docs/reference/compatibility.md)を参照してください。
 
-VSCode・Cursorは `figfig permissions` でアクセシビリティを許可し、位置取得の補助には `figfig setup terminal` を使います。Zedでは `figfig permissions` を使うと、下部ターミナルで入力カーソルの下にポップアップを表示できます。`figfig setup terminal` で位置取得用ヘルパーを有効にすると、カーソルのそばに表示できます。従来の `figfig setup zed` も利用できます。共有ヘルパーの削除は `figfig setup terminal --remove` です。
+VSCode・Cursorは `figfig permissions` で許可したアクセシビリティを使ってポップアップを配置します。`figfig setup terminal` で任意の位置取得トラッカーを有効にできます。アクセシビリティを許可済みなら、トラッカーが未設定でも `figfig doctor` は状態を表示して成功します。Zedでは `figfig permissions` を使うと、下部ターミナルで入力カーソルの下にポップアップを表示できます。`figfig setup terminal` で位置取得用ヘルパーを有効にすると、カーソルのそばに表示できます。従来の `figfig setup zed` も利用できます。共有ヘルパーの削除は `figfig setup terminal --remove` です。
 
 JetBrains系ではfigfig Terminalプラグインを使います。`python3 scripts/build-jetbrains-plugin.py` で `target/editors/figfig-terminal.zip` を生成し、IDEのPluginsから導入します。詳しい[内蔵ターミナルの導入手順](docs/getting-started/installation.md#jetbrains系の内蔵ターミナルで使う)を参照してください。
 
@@ -24,7 +24,7 @@ Homebrew版もソースからビルドするため、Xcode Command Line Toolsが
 
 `figfig setup`は`.zshrc`の末尾にzsh連携を追加します。既存ファイルは`.zshrc.figfig-backup`へ保存し、再実行しても初期化行を重複させません。`ZDOTDIR`を設定している場合は、そのディレクトリの`.zshrc`を使います。
 
-`figfig permissions`からmacOSの設定を開き、figfigを有効にしてください。項目名は「アクセシビリティ」または「デバイスの制御とデータへのアクセス」です。権限の付与自体はmacOSの操作が必要です。
+`figfig permissions`で開いたmacOSの設定からfigfigを有効にしてください。項目名は「アクセシビリティ」または「デバイスの制御とデータへのアクセス」です。許可を検知するとヘルパーが自動で再起動します。コマンドが終わったら `figfig doctor` で `Accessibility: true` を確認します。有効にしたあとも `false` と表示される場合は、`figfig stop && figfig start` を実行してから再確認してください。
 
 新しいzshセッションを開くと有効になります。**アプリを手動で開いたり、設定ウィンドウやメニューバーを操作する必要はありません。** ポップアップ描画用のヘルパーはシェルからバックグラウンドで自動起動します。
 
@@ -129,12 +129,12 @@ pnpm run docs:dev
 
 ## English
 
-figfig is a CLI tool that adds Fig-style popup completions and history suggestions to zsh. Run `figfig setup`, grant macOS permission using `figfig permissions`, then open a new shell. The private popup renderer starts automatically in the background, without a settings window, menu bar application, or manual app launch.
+figfig is a CLI tool that adds Fig-style popup completions and history suggestions to zsh. Run `figfig setup` and `figfig permissions`, then enable figfig in macOS System Settings. Wait for the command to restart the helper, run `figfig doctor` to verify access, and open a new shell. If access still shows as disabled after enabling figfig, run `figfig stop && figfig start` and check again. The private popup renderer starts automatically in the background, without a settings window, menu bar application, or manual app launch.
 
 The compact popup displays one candidate per row and uses seven colors for candidate labels and icons. A tinted background and a left-edge marker identify the selection, while its description appears in the footer. See [Basic usage](website/i18n/en/docusaurus-plugin-content-docs/current/guides/usage.md) for the color key and keyboard controls.
 
 Use `figfig config`, `figfig config set history false`, `figfig pause`, `figfig resume`, and `figfig doctor` from your terminal. Setup preserves the existing `.zshrc`, creates a backup, and avoids duplicate entries. Settings are persistent and propagated to connected shells; pause is temporary.
 
-Build with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run build:release`. The Homebrew formula installs the CLI in `bin` and its native popup helper privately in `libexec`. Install the published release with `brew install trancore/tap/figfig`. Maintainers can follow the [release guide](website/i18n/en/docusaurus-plugin-content-docs/current/releasing.md). Recognized macOS hosts include Terminal.app, iTerm2, VSCode, Cursor, Zed, and major JetBrains IDEs. VSCode/Cursor use Accessibility with an optional `figfig setup terminal` tracker fallback; Zed uses the tracker to anchor the popup to the cursor and Accessibility and the terminal’s reported cursor cell to position it beneath the input in the bottom terminal when the tracker is unavailable. JetBrains uses the figfig Terminal plugin built with `python3 scripts/build-jetbrains-plugin.py`. See the installation guide and compatibility matrix for requirements and verification status. SSH, tmux, other shells, and AI are outside this release.
+Build with `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run build:release`. The Homebrew formula installs the CLI in `bin` and its native popup helper privately in `libexec`. Install the published release with `brew install trancore/tap/figfig`. Maintainers can follow the [release guide](website/i18n/en/docusaurus-plugin-content-docs/current/releasing.md). Recognized macOS hosts include Terminal.app, iTerm2, VSCode, Cursor, Zed, and major JetBrains IDEs. VSCode/Cursor use Accessibility with an optional `figfig setup terminal` tracker fallback. With Accessibility granted, `figfig doctor` succeeds even when the tracker is unconfigured. Zed uses the tracker to anchor the popup to the cursor and Accessibility and the terminal’s reported cursor cell to position it beneath the input in the bottom terminal when the tracker is unavailable. JetBrains uses the figfig Terminal plugin built with `python3 scripts/build-jetbrains-plugin.py`. See the installation guide and compatibility matrix for requirements and verification status. SSH, tmux, other shells, and AI are outside this release.
 
 MIT License.

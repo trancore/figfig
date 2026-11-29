@@ -130,6 +130,8 @@ pub enum ServerMessage {
         accessibility: bool,
         terminal: Option<String>,
         error: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cursor_tracker_error: Option<String>,
         #[serde(default)]
         zed_window_popup: bool,
     },

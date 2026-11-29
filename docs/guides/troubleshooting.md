@@ -11,7 +11,7 @@ figfig start
 figfig doctor
 ```
 
-`doctor`には、ランタイムと設定の場所、通信プロトコル、一時停止、アクセシビリティ権限、最前面のターミナル、位置取得の診断が表示されます。権限が不足すると終了コード1になります。
+`doctor`には、ランタイムと設定の場所、通信プロトコル、一時停止、アクセシビリティ権限、最前面のターミナル、位置取得の診断が表示されます。必要な権限が不足すると終了コード1になります。VSCode・Cursorでは、アクセシビリティを許可済みなら任意のInputMethodKitトラッカーが未設定でも終了コードは0です。
 
 ## 候補が表示されない
 
@@ -19,7 +19,7 @@ figfig doctor
 2. `figfig setup`の後、新しいzshセッションを開きます。
 3. `figfig config get popup`が`true`か確認します。
 4. 一時停止中の場合は`figfig resume`を実行します。
-5. `figfig permissions`からシステム設定を開き、figfigの権限を有効にします。
+5. `figfig permissions`で開いたシステム設定でfigfigを有効にし、コマンドがヘルパーの再起動を終えるまで待ちます。ターミナルに戻って `figfig doctor` を実行します。有効にしたあとも `Accessibility: false` が表示される場合は、`figfig stop && figfig start` を実行してから再確認します。
 6. Terminal.appまたはiTerm2へ戻り、`git ch`の入力を確認します。
 
 `figfig complete 'git ch'`で`candidates`が返る場合は、補完データが生成されています。ポップアップについては`doctor`の位置・権限情報も確認してください。
@@ -63,4 +63,4 @@ target/release/bundle/macos/figfig.app
 
 ## 内蔵ターミナルの連携を確認する
 
-VSCode／Cursorではアクセシビリティ権限とターミナル入力欄へのフォーカスが必要です。直接位置を取得できない場合は `figfig setup terminal` を実行してエディタを再起動します。登録済みでも無効の場合は、先にmacOSからログアウト・ログインします。JetBrains系ではfigfig Terminalを導入してプロジェクトを開きます。`jb-<PID>.sock`がない場合はプラグインが起動していないか、IDEとヘルパーの `FIGFIG_RUNTIME_DIR` が異なります。対象ターミナルで `figfig doctor` を実行してください。IDE自身のターミナル補完と候補が重なる場合は、IDE側の補完を無効にします。
+VSCode／Cursorではアクセシビリティ権限とターミナル入力欄へのフォーカスが必要です。直接位置を取得できない場合は、任意のInputMethodKitトラッカーを `figfig setup terminal` で有効にしてエディタを再起動できます。このトラッカーを使いたいときに登録済みでも無効と表示されたら、macOSからログアウト・ログインしてセットアップをやり直します。JetBrains系ではfigfig Terminalを導入してプロジェクトを開きます。`jb-<PID>.sock`がない場合はプラグインが起動していないか、IDEとヘルパーの `FIGFIG_RUNTIME_DIR` が異なります。対象ターミナルで `figfig doctor` を実行してください。IDE自身のターミナル補完と候補が重なる場合は、IDE側の補完を無効にします。

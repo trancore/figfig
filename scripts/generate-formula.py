@@ -47,11 +47,15 @@ def generate(repository, version, sha256, source_url=None):
         figfig setup
       Allow terminal cursor positioning once:
         figfig permissions
+      Enable figfig in System Settings under Accessibility and wait for the command to finish.
+      Verify access:
+        figfig doctor
+      If Accessibility still shows false after you enable figfig, restart the helper:
+        figfig stop && figfig start
       Open a new terminal. The popup helper starts automatically in the background.
       Configure suggestions from the command line:
         figfig config
 
-      Enable figfig in System Settings > Privacy & Security > Accessibility.
       The private popup helper is built locally with an ad-hoc signature. It is not notarized.
       After upgrades, macOS may ask you to grant Accessibility again.
     EOS

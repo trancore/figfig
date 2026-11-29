@@ -20,6 +20,8 @@ class FormulaGeneration(unittest.TestCase):
         self.assertIn('formula_opt_bin("pnpm@12")', formula)
         self.assertIn("figfig setup", formula)
         self.assertIn("figfig permissions", formula)
+        self.assertIn("figfig doctor", formula)
+        self.assertIn("figfig stop && figfig start", formula)
 
     def test_rejects_repository_and_version_code_injection(self):
         with self.assertRaises(ValueError):

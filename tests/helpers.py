@@ -25,7 +25,10 @@ class Backend:
         self.settings = {"popupEnabled": True, "historyEnabled": True, "maxCandidates": 8}
         self.terminal = os.environ.get("FIGFIG_FIXTURE_TERMINAL", "Fixture")
         self.accessibility = os.environ.get("FIGFIG_FIXTURE_ACCESSIBILITY", "1") == "1"
+        if os.environ.get("FIGFIG_FIXTURE_ACCESSIBILITY_AFTER_RESTART") == "1":
+            self.accessibility = self.accessibility or (directory / "accessibility-granted").exists()
         self.position_error = os.environ.get("FIGFIG_FIXTURE_POSITION_ERROR")
+        self.cursor_tracker_error = os.environ.get("FIGFIG_FIXTURE_CURSOR_TRACKER_ERROR")
         self.zed_window_popup = os.environ.get("FIGFIG_FIXTURE_ZED_WINDOW_POPUP") == "1"
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
@@ -55,7 +58,10 @@ class Backend:
                     if kind == "setupCursor":
                         self.send(conn, {"type": "ack"})
                     elif kind == "status":
-                        self.send(conn, {"type": "status", "version": 1, "paused": self.paused, "accessibility": self.accessibility, "terminal": self.terminal, "error": self.position_error, "zed_window_popup": self.zed_window_popup})
+                        status = {"type": "status", "version": 1, "paused": self.paused, "accessibility": self.accessibility, "terminal": self.terminal, "error": self.position_error, "zed_window_popup": self.zed_window_popup}
+                        if self.cursor_tracker_error is not None:
+                            status["cursor_tracker_error"] = self.cursor_tracker_error
+                        self.send(conn, status)
                     elif kind == "setPaused":
                         self.paused = msg["paused"]
                         self.send(conn, {"type": "ack"})
@@ -64,7 +70,7 @@ class Backend:
                         self.settings = json.loads(config.read_text())
                         self.send(conn, {"type": "ack"})
                     elif kind == "requestAccessibility":
-                        self.send(conn, {"type": "accessibility", "granted": True})
+                        self.send(conn, {"type": "accessibility", "granted": self.accessibility})
                     elif kind == "shutdown":
                         self.send(conn, {"type": "ack"})
                         self.closed.set()
@@ -100,8 +106,13 @@ class Backend:
             worker.join(timeout=2)
 
 
-def run_helper():
+def run_helper(*args):
     directory = Path(os.environ["FIGFIG_RUNTIME_DIR"])
+    if args == ("--check-accessibility",):
+        granted = (directory / "accessibility-granted").exists()
+        (directory / "accessibility-probed").touch()
+        print("true" if granted else "false")
+        return
     pid = directory / "fixture.pid"
     pid.write_text(str(os.getpid()))
     backend = Backend(directory)

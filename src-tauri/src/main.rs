@@ -7,6 +7,14 @@ use std::{os::unix::fs::MetadataExt, time::Duration};
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 fn main() {
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new(figfig_core::CHECK_ACCESSIBILITY_ARG))
+    {
+        // Check from a fresh process with the popup helper's bundle identity.
+        println!("{}", native::trusted());
+        return;
+    }
+
     let mut socket_identity = None;
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]

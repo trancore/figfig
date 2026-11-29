@@ -141,6 +141,7 @@ impl Service {
     pub fn status(&self) -> ServerMessage {
         let pid = native::frontmost_pid();
         let foreground = native::terminal_host(pid);
+        let accessibility = native::trusted();
         let caret = native::caret(pid);
         let (paused, current_error, showing_zed_popup) = {
             let inner = self.inner.lock().unwrap();
@@ -158,9 +159,8 @@ impl Service {
 
         let uses_tracker =
             foreground.is_some_and(|host| host.backend == CursorBackend::InputMethod);
-        let electron_caret =
-            foreground.is_some_and(|host| host.family == "electron") && caret.is_ok();
-        let tracker_error = if uses_tracker && !electron_caret {
+        let electron = foreground.is_some_and(|host| host.family == "electron");
+        let tracker_error = if uses_tracker {
             native::tracker_ready(pid).err()
         } else {
             None
@@ -176,7 +176,12 @@ impl Service {
                     .and_then(|caret| native::terminal_host(caret.pid))
             })
             .map(|host| host.name.clone());
-        let error = if zed_window_popup || (uses_tracker && electron_caret) {
+        let cursor_tracker_error = if electron && accessibility {
+            tracker_error.clone()
+        } else {
+            None
+        };
+        let error = if zed_window_popup || (electron && caret.is_ok()) {
             None
         } else if uses_tracker {
             tracker_error.or(current_error)
@@ -187,10 +192,11 @@ impl Service {
         ServerMessage::Status {
             version: PROTOCOL_VERSION,
             paused,
-            accessibility: native::trusted(),
+            accessibility,
             terminal,
-            zed_window_popup,
             error,
+            cursor_tracker_error,
+            zed_window_popup,
         }
     }
 

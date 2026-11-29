@@ -73,7 +73,7 @@ eval "$(figfig init zsh)"
 figfig permissions
 ```
 
-開いたシステム設定でfigfigを有効にします。macOSのバージョンによって、項目は「アクセシビリティ」または「デバイスの制御とデータへのアクセス」と表示されます。権限を許可すると、最前面のターミナルの入力位置を取得して候補を配置できます。
+開いたシステム設定でfigfigを有効にします。macOSのバージョンによって、項目は「アクセシビリティ」または「デバイスの制御とデータへのアクセス」と表示されます。コマンドは最長2分待機し、許可を検知するとヘルパーを再起動します。コマンドが終わったらターミナルに戻り、`figfig doctor` で `Accessibility: true` を確認します。有効にしたあとも `false` と表示される場合は、`figfig stop && figfig start` を実行してから再確認してください。
 
 ## VSCode・Cursor・Zedの内蔵ターミナルで使う {#zedの内蔵ターミナルで使う}
 
@@ -85,11 +85,11 @@ figfig setup terminal
 
 `~/Library/Input Methods/figfig Cursor.app`へパレット型入力メソッドを導入します。キーイベントや入力テキストを取得せず、キーボード配列や日本語入力を切り替えません。
 
-初回登録直後は、macOSが入力メソッドを登録しても有効化しないことがあります。`figfig doctor` に `registered but disabled` と表示された場合は、**macOSからログアウト・ログイン**してから同じ `figfig setup terminal` を再実行してください。Zedだけの再起動ではこの状態は解消しません。その後エディタを再起動し、新しいローカルzshターミナルで確認します。
+初回登録直後は、macOSが入力メソッドを登録しても有効化しないことがあります。`figfig doctor` に `registered but disabled` と表示され、このトラッカーを使いたい場合は、macOSからログアウト・ログインしてから `figfig setup terminal` を再実行します。その後エディタを再起動し、新しいローカルzshターミナルで確認します。
 
 パレット型入力メソッドは通常の「キーボード → 入力ソース」には表示されず、有効化のための標準UIもありません。表示されない許可ダイアログを探す必要はありません。[Appleの説明](https://developer.apple.com/library/archive/qa/qa1810/_index.html)も参照してください。
 
-VSCode・Cursorでは `figfig permissions` でアクセシビリティ権限も許可してください。ターミナル入力欄を識別し、取得できる場合はAccessibilityから直接位置を取得します。取得できない場合は共通ヘルパーを使います。Zedで画面上のカーソル座標を取得できないときは、下部ターミナルが返すカーソルの行・列とアクセシビリティから位置を推定し、入力の下に同じポップアップを表示します。`figfig permissions` で許可してください。上下キーで選び、TabまたはEnterで挿入できます。
+VSCode・Cursorでは `figfig permissions` で許可したアクセシビリティを使い、ターミナル入力欄を識別してポップアップを配置します。InputMethodKitは直接位置を取得できないときに使える任意の手段です。アクセシビリティを許可済みなら、トラッカーが未設定でも `figfig doctor` は成功します。Zedで画面上のカーソル座標を取得できないときは、下部ターミナルが返すカーソルの行・列とアクセシビリティから位置を推定し、入力の下に同じポップアップを表示します。`figfig permissions` で許可してください。上下キーで選び、TabまたはEnterで挿入できます。
 
 更新後は同じコマンドを再実行します。削除は `figfig setup terminal --remove` です。既存の `figfig setup zed` と `figfig setup zed --remove` も同じ共有ヘルパーを操作する互換コマンドとして使えます。
 

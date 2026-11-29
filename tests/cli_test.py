@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,7 @@ class CliIntegration(unittest.TestCase):
         self.app = self.directory / "fixture.app"
         executable = self.app / "Contents/MacOS/figfig-desktop"
         executable.parent.mkdir(parents=True)
-        executable.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(ROOT / 'tests')!r})\nfrom helpers import run_helper\nrun_helper()\n")
+        executable.write_text(f"#!{sys.executable}\nimport sys\nsys.path.insert(0, {str(ROOT / 'tests')!r})\nfrom helpers import run_helper\nrun_helper(*sys.argv[1:])\n")
         executable.chmod(0o755)
         self.env = {**os.environ, "HOME": str(self.directory), "ZDOTDIR": str(self.directory), "FIGFIG_RUNTIME_DIR": str(self.runtime), "FIGFIG_CONFIG_DIR": str(self.config), "FIGFIG_APP": str(self.app), "FIGFIG_TERMINAL_PID": "0"}
         self.addCleanup(self.stop_helper)
@@ -93,11 +94,52 @@ class CliIntegration(unittest.TestCase):
         self.assertIn("Accessibility; optional InputMethodKit fallback", result.stdout)
         self.assertIn("figfig permissions", result.stderr)
 
+    def test_doctor_reports_unconfigured_optional_cursor_tracker(self):
+        self.env.update(
+            FIGFIG_FIXTURE_TERMINAL="Cursor",
+            FIGFIG_FIXTURE_CURSOR_TRACKER_ERROR="Cursor Tracking is not registered. Run `figfig setup terminal`.",
+        )
+        self.call("start")
+        result = self.call("doctor")
+        self.assertIn("Accessibility: true", result.stdout)
+        self.assertIn("Optional InputMethodKit fallback", result.stdout)
+        self.assertIn("Cursor Tracking is not registered", result.stdout)
+
+    def test_doctor_reports_legacy_disabled_tracker_as_optional_in_cursor(self):
+        self.env.update(
+            FIGFIG_FIXTURE_TERMINAL="Cursor",
+            FIGFIG_FIXTURE_POSITION_ERROR="Cursor Tracking is registered but disabled by macOS. Log out of macOS and back in.",
+        )
+        self.call("start")
+        result = self.call("doctor")
+        self.assertIn(
+            "Optional InputMethodKit fallback (if you choose to enable it): Cursor Tracking is registered but disabled",
+            result.stdout,
+        )
+
+    def test_doctor_requires_accessibility_for_terminal_app(self):
+        self.env.update(FIGFIG_FIXTURE_TERMINAL="Terminal.app", FIGFIG_FIXTURE_ACCESSIBILITY="0")
+        self.call("start")
+        result = self.call("doctor", ok=False)
+        self.assertIn("Accessibility: false", result.stdout)
+        self.assertIn("figfig permissions", result.stderr)
+
     def test_doctor_explains_jetbrains_plugin_without_requiring_accessibility(self):
         self.env.update(FIGFIG_FIXTURE_TERMINAL="IntelliJ IDEA", FIGFIG_FIXTURE_ACCESSIBILITY="0")
         self.call("start")
         result = self.call("doctor")
         self.assertIn("figfig Terminal plugin (JetBrains)", result.stdout)
+
+    def test_doctor_requires_the_jetbrains_plugin(self):
+        self.env.update(
+            FIGFIG_FIXTURE_TERMINAL="IntelliJ IDEA",
+            FIGFIG_FIXTURE_ACCESSIBILITY="0",
+            FIGFIG_FIXTURE_POSITION_ERROR="Install the figfig Terminal plugin.",
+        )
+        self.call("start")
+        result = self.call("doctor", ok=False)
+        self.assertIn("Install the figfig Terminal plugin.", result.stdout)
+        self.assertIn("Cursor positioning is unavailable", result.stderr)
 
     def test_doctor_fails_when_zed_cursor_tracking_is_disabled(self):
         self.env.update(
@@ -134,8 +176,69 @@ class CliIntegration(unittest.TestCase):
         self.call("resume")
         self.assertIn("Paused: false", self.call("doctor").stdout)
         self.call("config", "set", "history", "false")
+        pid_file = self.runtime / "fixture.pid"
+        pid = pid_file.read_text()
         self.assertIn("already granted", self.call("permissions").stdout)
+        self.assertEqual(pid_file.read_text(), pid)
+        self.assertFalse((self.runtime / "accessibility-probed").exists())
         self.call("stop")
+
+    def test_permissions_help_has_no_side_effects(self):
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                self.assertIn("Usage: figfig permissions", self.call("permissions", flag).stdout)
+        self.assertIn("Usage: figfig permissions", self.call("permissions", "extra", ok=False).stderr)
+        self.assertFalse(self.runtime.exists())
+
+    def grant_accessibility_while_permissions_waits(self):
+        with subprocess.Popen(
+            [str(CLI), "permissions"], env=self.env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        ) as process:
+            try:
+                deadline = time.monotonic() + 4
+                probe = self.runtime / "accessibility-probed"
+                while not probe.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(probe.exists(), "permissions did not run a fresh probe")
+                self.assertIn("Accessibility: false", self.call("doctor", ok=False).stdout)
+                (self.runtime / "accessibility-granted").touch()
+                stdout, stderr = process.communicate(timeout=8)
+                return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+    def test_permissions_waits_for_grant_and_restarts_stale_helper(self):
+        self.env.update(
+            FIGFIG_FIXTURE_TERMINAL="Cursor",
+            FIGFIG_FIXTURE_ACCESSIBILITY="0",
+            FIGFIG_FIXTURE_ACCESSIBILITY_AFTER_RESTART="1",
+        )
+        self.call("start")
+        pid_file = self.runtime / "fixture.pid"
+        old_pid = pid_file.read_text()
+
+        result = self.grant_accessibility_while_permissions_waits()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.app.resolve()), result.stdout)
+        self.assertIn("Accessibility permission is granted", result.stdout)
+        self.assertNotEqual(pid_file.read_text(), old_pid)
+        self.assertIn("Accessibility: true", self.call("doctor").stdout)
+
+    def test_permissions_fails_if_restarted_helper_still_lacks_access(self):
+        self.env.update(FIGFIG_FIXTURE_ACCESSIBILITY="0")
+        self.call("start")
+        pid_file = self.runtime / "fixture.pid"
+        old_pid = pid_file.read_text()
+
+        result = self.grant_accessibility_while_permissions_waits()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("still unavailable after restarting", result.stderr)
+        self.assertIn("figfig doctor", result.stderr)
+        self.assertNotEqual(pid_file.read_text(), old_pid)
 
     def test_bridge_automatically_starts_the_background_helper(self):
         process = subprocess.Popen([str(CLI), "bridge", "auto-start"], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

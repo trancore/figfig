@@ -11,7 +11,7 @@ figfig start
 figfig doctor
 ```
 
-`doctor` reports runtime and settings locations, protocol version, pause state, Accessibility permission, the foreground terminal, and position-tracking diagnostics. Missing permission produces exit code 1.
+`doctor` reports runtime and settings locations, protocol version, pause state, Accessibility permission, the foreground terminal, and position-tracking diagnostics. Missing required permission produces exit code 1. In VSCode and Cursor, with Accessibility granted, an unconfigured optional InputMethodKit tracker produces a diagnostic and exit code 0.
 
 ## Suggestions do not appear {#候補が表示されない}
 
@@ -19,7 +19,7 @@ figfig doctor
 2. Open a new zsh session after running `figfig setup`.
 3. Check that `figfig config get popup` returns `true`.
 4. Run `figfig resume` if suggestions are paused.
-5. Run `figfig permissions` and enable figfig in System Settings.
+5. Run `figfig permissions`, enable figfig in System Settings, and wait for the command to restart the helper. Return to the terminal and run `figfig doctor`. If it still shows `Accessibility: false` after you enable figfig, run `figfig stop && figfig start` and check again.
 6. Return to Terminal.app or iTerm2 and type `git ch`.
 
 If `figfig complete 'git ch'` returns entries in `candidates`, completion data is being generated. Check the position and permission information in `doctor` when diagnosing popup display.
@@ -63,4 +63,4 @@ When reporting a reproducible issue, include your macOS, terminal, zsh, and figf
 
 ## Integrated terminal adapters
 
-VSCode/Cursor require Accessibility permission and a focused terminal input. If direct geometry is unavailable, run `figfig setup terminal`, restart the editor, and log out/in first if the tracker is registered but disabled. For JetBrains, install figfig Terminal and open a project. A missing `jb-<PID>.sock` indicates that the plugin is not running or the IDE and helper use different `FIGFIG_RUNTIME_DIR` values. Check `figfig doctor` from the affected terminal. Disable overlapping editor terminal completion if both systems display suggestions.
+VSCode/Cursor require Accessibility permission and a focused terminal input. If direct positioning is unavailable, you can enable the optional InputMethodKit tracker with `figfig setup terminal` and restart the editor. If you want to use the tracker and macOS reports it is registered but disabled, log out and back in before retrying setup. For JetBrains, install figfig Terminal and open a project. A missing `jb-<PID>.sock` indicates that the plugin is not running or the IDE and helper use different `FIGFIG_RUNTIME_DIR` values. Check `figfig doctor` from the affected terminal. Disable overlapping editor terminal completion if both systems display suggestions.

@@ -8,3 +8,5 @@ pub mod transport;
 
 pub use engine::Engine;
 pub use protocol::*;
+
+pub const CHECK_ACCESSIBILITY_ARG: &str = "--check-accessibility";

@@ -73,7 +73,7 @@ eval "$(figfig init zsh)"
 figfig permissions
 ```
 
-Enable figfig in the System Settings panel that opens. Depending on your macOS version, the permission appears as Accessibility or Device Control and Data Access. This allows figfig to read the cursor position in the foreground terminal and place suggestions beside it.
+Enable figfig in the System Settings panel that opens. Depending on your macOS version, the permission appears as Accessibility or Device Control and Data Access. The command waits up to two minutes and restarts the helper when it detects access. When it finishes, return to the terminal and run `figfig doctor` to check for `Accessibility: true`. If it still shows `false` after you enable figfig, run `figfig stop && figfig start` and check again.
 
 ## Use VSCode, Cursor, and Zed integrated terminals {#zedの内蔵ターミナルで使う}
 
@@ -85,11 +85,11 @@ figfig setup terminal
 
 This installs a palette input method at `~/Library/Input Methods/figfig Cursor.app`. It does not handle keystrokes, read input text, or switch your keyboard layout or Japanese input method.
 
-Immediately after a first installation, macOS may register the tracker without enabling it. If `figfig doctor` reports `registered but disabled`, **log out of macOS and back in**, then repeat `figfig setup terminal`. Restarting Zed alone does not resolve this state. Then restart the editor and open a new local zsh terminal.
+Immediately after a first installation, macOS may register the tracker without enabling it. If `figfig doctor` reports `registered but disabled` and you want to use the tracker, log out of macOS and back in, then repeat `figfig setup terminal`. Restart the editor and open a new local zsh terminal.
 
 Palette input methods do not appear in Keyboard → Input Sources, and macOS provides no standard UI to enable them. Do not wait for an activation dialog that has not appeared. See [Apple's explanation](https://developer.apple.com/library/archive/qa/qa1810/_index.html).
 
-VSCode and Cursor also require Accessibility permission through `figfig permissions` to distinguish the terminal input from the editor. They use Accessibility geometry directly when available, with InputMethodKit as a fallback. In Zed, figfig uses InputMethodKit for caret placement when available. With Accessibility permission from `figfig permissions`, it estimates the grid origin and uses the reported cursor cell to show the same popup below the input in the bottom terminal when the tracker is unavailable. Use Up and Down to select and Tab or Enter to insert.
+VSCode and Cursor use the Accessibility permission granted through `figfig permissions` to identify the terminal input and place the popup. InputMethodKit is an optional fallback when direct positioning is unavailable. With Accessibility granted, `figfig doctor` succeeds even when the tracker is unconfigured. In Zed, figfig uses InputMethodKit for caret placement when available. With Accessibility permission from `figfig permissions`, it estimates the grid origin and uses the reported cursor cell to show the same popup below the input in the bottom terminal when the tracker is unavailable. Use Up and Down to select and Tab or Enter to insert.
 
 Repeat setup after updating. Remove the shared tracker with `figfig setup terminal --remove`. The existing `figfig setup zed` and `figfig setup zed --remove` remain compatibility aliases for the same bundle.
 

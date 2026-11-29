@@ -2,12 +2,17 @@ mod bridge;
 mod config;
 mod cursor;
 mod helper;
+mod permissions;
 mod setup;
 
 use anyhow::{bail, Context, Result};
-use figfig_core::{runtime, ClientMessage, CompletionRequest, Engine, ServerMessage};
+use figfig_core::{
+    runtime,
+    terminal::{host_for_name, uses_cursor_tracker},
+    ClientMessage, CompletionRequest, Engine, ServerMessage,
+};
 use helper::{ensure_running, exchange, require_ack};
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 use tokio::net::UnixStream;
 
 const HELP: &str = "figfig — local terminal autocomplete
@@ -33,11 +38,6 @@ const HELP: &str = "figfig — local terminal autocomplete
 
 After setup, the helper starts automatically when you use zsh.
 No settings window or menu bar application is required.";
-
-const PERMISSIONS_HELP: &str = "Usage: figfig permissions
-
-Open macOS System Settings and wait up to 2 minutes for you to enable figfig
-under Accessibility. If permission is granted, refresh the popup helper.";
 
 #[tokio::main]
 async fn main() {
@@ -93,11 +93,7 @@ async fn run() -> Result<()> {
                 }
             );
         }
-        Some("permissions") => match &args[1..] {
-            [] => permissions().await?,
-            [flag] if matches!(flag.as_str(), "--help" | "-h") => println!("{PERMISSIONS_HELP}"),
-            _ => bail!("Usage: figfig permissions"),
-        },
+        Some("permissions") => permissions::run(&args[1..]).await?,
         Some("bridge") => {
             let session_id = args.get(1).context("bridge requires a session ID")?;
             bridge::run(session_id.clone()).await?;
@@ -116,62 +112,6 @@ async fn configure(args: &[String]) -> Result<()> {
             require_ack(exchange(ClientMessage::ReloadSettings).await?)?;
         }
         println!("Configuration saved.");
-    }
-    Ok(())
-}
-
-async fn permissions() -> Result<()> {
-    ensure_running().await?;
-    let Some(previous_pid) = helper::request_accessibility().await? else {
-        println!("Accessibility permission is already granted.");
-        return Ok(());
-    };
-
-    println!("Enable figfig in macOS System Settings under Accessibility or Device Control and Data Access.");
-    let verify_with_doctor = "Run `figfig doctor` to check Accessibility";
-    let app = helper::app_location().context(verify_with_doctor)?;
-    if let Some(bundle) = app
-        .canonicalize()
-        .ok()
-        .filter(|path| path.extension().is_some_and(|extension| extension == "app"))
-    {
-        println!(
-            "If figfig is missing from the list, use + to add {}.",
-            bundle.display()
-        );
-    }
-    println!("Waiting up to 2 minutes for Accessibility permission…");
-    tokio::time::timeout(Duration::from_secs(120), async {
-        while !helper::check_accessibility(&app).await? {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
-        Ok::<_, anyhow::Error>(())
-    })
-    .await
-    .context("Timed out waiting for Accessibility permission")
-    .and_then(|result| result)
-    .context(verify_with_doctor)?;
-    helper::restart_helper(previous_pid)
-        .await
-        .context(verify_with_doctor)?;
-    match exchange(ClientMessage::Status)
-        .await
-        .context(verify_with_doctor)?
-    {
-        ServerMessage::Status {
-            accessibility: true,
-            ..
-        } => {
-            println!("Accessibility permission is granted. Run `figfig doctor` to verify.");
-        }
-        ServerMessage::Status {
-            accessibility: false,
-            ..
-        } => {
-            bail!("Accessibility is still unavailable after restarting the popup helper. {verify_with_doctor}.");
-        }
-        ServerMessage::Error { message } => bail!("{verify_with_doctor}: {message}"),
-        _ => bail!("Unexpected helper status. {verify_with_doctor}."),
     }
     Ok(())
 }
@@ -206,68 +146,72 @@ async fn doctor() -> Result<()> {
         runtime::settings_path().display()
     );
     let _ = runtime::load_settings()?;
-    match exchange(ClientMessage::Status).await? {
-        ServerMessage::Status {
-            version,
-            paused,
-            accessibility,
-            terminal,
-            error,
-            cursor_tracker_error,
-            zed_window_popup,
-        } => {
-            println!("Protocol: {version}\nPaused: {paused}\nAccessibility: {accessibility}\nFocused terminal: {}", terminal.as_deref().unwrap_or("none"));
-            let host = terminal
-                .as_deref()
-                .and_then(figfig_core::terminal::host_for_name);
-            let electron = host.is_some_and(|host| host.family == "electron");
-            let optional_tracker_error = if electron && accessibility {
-                cursor_tracker_error.as_deref().or_else(|| {
-                    // Older helpers report tracker state through the general diagnostic.
-                    error
-                        .as_deref()
-                        .filter(|error| error.starts_with("Cursor Tracking is "))
-                })
-            } else {
-                None
-            };
-            if let Some(error) = error
-                .as_deref()
-                .filter(|error| Some(*error) != optional_tracker_error)
-            {
-                println!("Position tracking: {error}");
-            }
-            if host.is_some_and(|host| host.family == "jetbrains") {
-                println!("Cursor positioning: figfig Terminal plugin (JetBrains). See the installation guide to install the plugin.");
-            } else if zed_window_popup {
-                println!("Popup positioning: Zed window (cursor tracking unavailable).");
-            } else if electron {
-                println!("Cursor positioning: Accessibility; optional InputMethodKit fallback (`figfig setup terminal`).");
-                if !accessibility {
-                    bail!("Run figfig permissions to enable integrated-terminal focus detection.");
-                }
-                if let Some(error) = optional_tracker_error {
-                    println!(
-                        "Optional InputMethodKit fallback (if you choose to enable it): {error}"
-                    );
-                }
-                return Ok(());
-            } else if terminal
-                .as_deref()
-                .is_some_and(figfig_core::terminal::uses_cursor_tracker)
-            {
-                println!("Cursor positioning: InputMethodKit (requires `figfig setup terminal`).");
-            } else if !accessibility {
-                bail!("Run figfig permissions to enable terminal cursor positioning.");
-            }
-            if error.is_some() {
-                bail!(
-                    "Cursor positioning is unavailable; see the Position tracking diagnosis above."
-                );
-            }
+    let response = exchange(ClientMessage::Status).await?;
+    let ServerMessage::Status {
+        version,
+        paused,
+        accessibility,
+        terminal,
+        error,
+        cursor_tracker_error,
+        zed_window_popup,
+    } = response
+    else {
+        if let ServerMessage::Error { message } = response {
+            bail!("{message}");
         }
-        ServerMessage::Error { message } => bail!("{message}"),
-        _ => bail!("Unexpected application response"),
+        bail!("Unexpected application response");
+    };
+    println!(
+        "Protocol: {version}\nPaused: {paused}\nAccessibility: {accessibility}\nFocused terminal: {}",
+        terminal.as_deref().unwrap_or("none")
+    );
+
+    let host = terminal.as_deref().and_then(host_for_name);
+    let family = host.map(|host| host.family.as_str());
+    let optional_tracker_error = match (family, accessibility) {
+        (Some("electron"), true) => cursor_tracker_error.as_deref().or_else(|| {
+            // Older helpers report tracker state through the general diagnostic.
+            error
+                .as_deref()
+                .filter(|error| error.starts_with("Cursor Tracking is "))
+        }),
+        _ => None,
+    };
+    if let Some(error) = error
+        .as_deref()
+        .filter(|error| Some(*error) != optional_tracker_error)
+    {
+        println!("Position tracking: {error}");
+    }
+
+    match family {
+        Some("jetbrains") => {
+            println!("Cursor positioning: figfig Terminal plugin (JetBrains). See the installation guide to install the plugin.");
+        }
+        _ if zed_window_popup => {
+            println!("Popup positioning: Zed window (cursor tracking unavailable).");
+        }
+        Some("electron") => {
+            println!("Cursor positioning: Accessibility; optional InputMethodKit fallback (`figfig setup terminal`).");
+            if !accessibility {
+                bail!("Run figfig permissions to enable integrated-terminal focus detection.");
+            }
+            if let Some(error) = optional_tracker_error {
+                println!("Optional InputMethodKit fallback (if you choose to enable it): {error}");
+            }
+            return Ok(());
+        }
+        _ if terminal.as_deref().is_some_and(uses_cursor_tracker) => {
+            println!("Cursor positioning: InputMethodKit (requires `figfig setup terminal`).");
+        }
+        _ if !accessibility => {
+            bail!("Run figfig permissions to enable terminal cursor positioning.")
+        }
+        _ => {}
+    }
+    if error.is_some() {
+        bail!("Cursor positioning is unavailable; see the Position tracking diagnosis above.");
     }
     Ok(())
 }

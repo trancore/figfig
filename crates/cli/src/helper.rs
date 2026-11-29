@@ -5,7 +5,7 @@ use figfig_core::{
     ClientMessage, ServerMessage, CHECK_ACCESSIBILITY_ARG,
 };
 use std::{
-    io::ErrorKind,
+    io::{self, ErrorKind},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -83,13 +83,26 @@ pub async fn request_accessibility() -> Result<Option<i32>> {
     let (response, stream) = exchange_with_stream(ClientMessage::RequestAccessibility).await?;
     match response {
         ServerMessage::Accessibility { granted: true } => Ok(None),
-        ServerMessage::Accessibility { granted: false } => Ok(Some(peer_pid(&stream)?)),
+        ServerMessage::Accessibility { granted: false } => peer_pid(&stream)
+            .map(Some)
+            .context("Could not identify the popup helper process"),
         ServerMessage::Error { message } => bail!("{message}"),
         _ => bail!("Unexpected permission response"),
     }
 }
 
-pub async fn check_accessibility(app: &Path) -> Result<bool> {
+pub async fn wait_for_accessibility(app: &Path, timeout: Duration) -> Result<()> {
+    tokio::time::timeout(timeout, async {
+        while !check_accessibility(app).await? {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        Ok(())
+    })
+    .await
+    .context("Timed out waiting for Accessibility permission")?
+}
+
+async fn check_accessibility(app: &Path) -> Result<bool> {
     let output = tokio::time::timeout(
         Duration::from_secs(2),
         tokio::process::Command::new(helper_executable(app))
@@ -115,19 +128,20 @@ pub async fn check_accessibility(app: &Path) -> Result<bool> {
 pub async fn restart_helper(previous_pid: i32) -> Result<()> {
     let path = runtime::socket_path()?;
     tokio::time::timeout(Duration::from_secs(5), async {
-        if let Some(mut stream) = connect_to_process(&path, previous_pid).await? {
-            let shutdown = exchange_on(&mut stream, ClientMessage::Shutdown)
-                .await
-                .and_then(require_ack);
+        let Some(mut stream) = connect_to_process(&path, previous_pid).await? else {
+            return Ok(());
+        };
+        let shutdown = exchange_on(&mut stream, ClientMessage::Shutdown)
+            .await
+            .and_then(require_ack);
+        drop(stream);
+
+        // A concurrent restart can close the socket before we receive the ACK.
+        while connect_to_process(&path, previous_pid).await?.is_some() {
             if let Err(error) = shutdown {
-                // Another permissions command may have already stopped this process.
-                if connect_to_process(&path, previous_pid).await?.is_some() {
-                    return Err(error);
-                }
+                return Err(error);
             }
-            while connect_to_process(&path, previous_pid).await?.is_some() {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
         Ok(())
     })
@@ -137,36 +151,32 @@ pub async fn restart_helper(previous_pid: i32) -> Result<()> {
 }
 
 async fn connect_to_process(path: &Path, pid: i32) -> Result<Option<UnixStream>> {
-    let stream = match UnixStream::connect(path).await {
-        Ok(stream) => stream,
+    let connection = async {
+        let stream = UnixStream::connect(path).await?;
+        let peer_pid = peer_pid(&stream)?;
+        Ok::<_, io::Error>((stream, peer_pid))
+    }
+    .await;
+    match connection {
+        Ok((stream, peer_pid)) => Ok((peer_pid == pid).then_some(stream)),
+        // macOS can report NotConnected after connect if the peer stops before peer_cred.
         Err(error)
             if matches!(
                 error.kind(),
-                ErrorKind::NotFound | ErrorKind::ConnectionRefused
+                ErrorKind::NotFound | ErrorKind::ConnectionRefused | ErrorKind::NotConnected
             ) =>
         {
-            return Ok(None);
+            Ok(None)
         }
-        Err(error) => return Err(error).context("Could not connect to the popup helper"),
-    };
-    match stream.peer_cred() {
-        Ok(credentials) => {
-            let peer_pid = credentials
-                .pid()
-                .context("Could not identify the popup helper process")?;
-            Ok((peer_pid == pid).then_some(stream))
-        }
-        // The peer can finish shutting down between connect and the credential query.
-        Err(error) if error.kind() == ErrorKind::NotConnected => Ok(None),
-        Err(error) => Err(error).context("Could not identify the popup helper process"),
+        Err(error) => Err(error).context("Could not connect to the popup helper process"),
     }
 }
 
-fn peer_pid(stream: &UnixStream) -> Result<i32> {
+fn peer_pid(stream: &UnixStream) -> io::Result<i32> {
     stream
         .peer_cred()?
         .pid()
-        .context("Could not identify the popup helper process")
+        .ok_or_else(|| io::Error::new(ErrorKind::Unsupported, "Socket peer PID is unavailable"))
 }
 
 pub async fn exchange(message: ClientMessage) -> Result<ServerMessage> {

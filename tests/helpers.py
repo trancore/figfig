@@ -119,6 +119,8 @@ def run_helper(*args):
     try:
         backend.closed.wait()
     finally:
-        backend.close()
-        (directory / "app.sock").unlink(missing_ok=True)
+        # Clear the old PID and socket path before closing the listener. The
+        # CLI can start a replacement as soon as connections stop succeeding.
         pid.unlink(missing_ok=True)
+        (directory / "app.sock").unlink(missing_ok=True)
+        backend.close()

@@ -1,5 +1,12 @@
 # 検証
 
+## figfig v0.0.2
+
+- Apple Silicon と Intel の CI で自動テスト、本番ビルド、アプリの署名検査が成功しました。初回のアクセシビリティ許可を待ってヘルパーを再起動する処理は、CLI の統合テストで確認しました。[リリース対象コミットの CI](https://github.com/trancore/figfig/actions/runs/46430652320)
+- 公開アーカイブがタグのコミットから生成され、Draft と同じ SHA-256 を持つことを確認しました。公開した Formula は tap の `main` に反映されました。[v0.0.2 の成果物](https://github.com/trancore/figfig/releases/tag/v0.0.2)・[公開 Formula](https://github.com/trancore/homebrew-tap/blob/996d90eaf5b5a069a16d5fd384a2ead2787785fa/Formula/figfig.rb)
+- 公開 tap の Apple Silicon・Intel CI で `brew style`、`brew audit --strict`、ソースからのインストール、`brew test`、アンインストールが成功しました。[Homebrew tap の CI](https://github.com/trancore/homebrew-tap/actions/runs/46432432586)
+- 初回のアクセシビリティ許可を設定する実機操作、Terminal.app／iTerm2 での候補表示・挿入、v0.0.1 からの `brew upgrade` は未確認です。
+
 ## figfig v0.0.1
 
 - Apple Silicon で Rust の Clippy とテスト、UI テスト3件、zsh・CLI・JetBrains を含む統合テスト34件、パッケージ済みヘルパーの起動・通信・停止など7項目を確認しました。[準備 PR](https://github.com/trancore/figfig/pull/8)

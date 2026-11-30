@@ -1,7 +1,14 @@
 ---
 title: Verification
-description: Automated results, native checks, and remaining verification for the initial release.
+description: Automated results, native checks, and remaining verification for figfig releases.
 ---
+
+## figfig v0.0.2
+
+- Apple Silicon and Intel CI passed automated tests, production builds, and app signature verification. CLI integration tests covered waiting for the first Accessibility grant and restarting the helper. [Release commit CI](https://github.com/trancore/figfig/actions/runs/46430652320)
+- The published archive came from the tagged commit and matched the draft's SHA-256. The formula published with the release was applied to the tap's `main` branch. [v0.0.2 assets](https://github.com/trancore/figfig/releases/tag/v0.0.2), [published formula](https://github.com/trancore/homebrew-tap/blob/996d90eaf5b5a069a16d5fd384a2ead2787785fa/Formula/figfig.rb)
+- The public tap's Apple Silicon and Intel CI passed `brew style`, `brew audit --strict`, installation from source, `brew test`, and uninstallation. [Homebrew tap CI](https://github.com/trancore/homebrew-tap/actions/runs/46432432586)
+- A fresh Accessibility grant on macOS, popup display and insertion in Terminal.app and iTerm2, and `brew upgrade` from v0.0.1 still need manual verification.
 
 ## figfig v0.0.1
 

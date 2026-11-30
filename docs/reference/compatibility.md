@@ -49,6 +49,6 @@ ZedはInputMethodKit、JetBrains系は専用プラグインでカーソル座標
 
 Apple Silicon・macOSで、自動テスト、本番ビルド、署名、実ヘルパーとの通信を確認しています。Terminal.appとiTerm2での基本表示はCLI化前の版で手動確認済みです。
 
-v0.0.1 は Homebrew tap `trancore/tap` から導入できます。Homebrew は GitHub Release に添付されたソースからビルドします。手順は[インストールガイド](../getting-started/installation.md)を参照してください。
+figfig は Homebrew tap `trancore/tap` から導入できます。Homebrew は GitHub Release に添付されたソースからビルドします。手順は[インストールガイド](../getting-started/installation.md)を参照してください。
 
 IME、画面倍率の異なる複数画面、フルスクリーンなどの詳細操作と、公開版間のアップグレードは個別の動作確認が残っています。ビルドと導入の結果は[検証記録](../verification.md)を参照してください。

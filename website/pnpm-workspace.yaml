@@ -1,3 +1,13 @@
 packages: []
 overrides:
   "@docusaurus/theme-mermaid@3.10.2>mermaid": "^11.17.2"
+  "mermaid>dompurify": "3.5.0"
+  "mermaid>katex": "0.18.2"
+  "@docusaurus/core>tinypool": "2.1.2"
+  "copy-webpack-plugin>serialize-javascript": "7.1.3"
+  "css-minimizer-webpack-plugin>serialize-javascript": "7.1.3"
+  "sockjs>uuid": "11.1.1"
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "websocket-driver@<0.8.3": "0.8.3"
+  "http-proxy-middleware@>=0.8.0 <2.0.12": "2.0.12"
+  "terser@>=5.0.0 <5.51.3": "5.51.3"

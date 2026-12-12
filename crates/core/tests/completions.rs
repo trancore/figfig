@@ -45,6 +45,134 @@ fn package_scripts_are_read_without_running_them() {
 }
 
 #[test]
+fn yarn_suggests_commands_options_and_local_scripts() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("package.json"),
+        r#"{"scripts":{"install":"custom install","dev":"touch SHOULD_NOT_EXIST","test:unit":"vitest"}}"#,
+    )
+    .unwrap();
+    let engine = Engine::new();
+    let complete = |buffer| {
+        engine
+            .complete(&request(dir.path(), buffer), 100)
+            .candidates
+    };
+
+    assert!(complete("yar").iter().any(|c| c.label == "yarn"));
+    let install = complete("yarn inst");
+    assert_eq!(install.len(), 1);
+    assert_eq!(install[0].label, "install");
+    assert_eq!(install[0].kind, "subcommand");
+    assert!(complete("yarn install --imm")
+        .iter()
+        .any(|c| c.label == "--immutable"));
+    assert!(complete("yarn add react --d")
+        .iter()
+        .any(|c| c.label == "--dev"));
+    assert!(complete("yarn dlx --package --q").is_empty());
+    assert!(complete("yarn dlx --package=react --q")
+        .iter()
+        .any(|c| c.label == "--quiet"));
+
+    for buffer in ["yarn run de", "yarn de"] {
+        let scripts = complete(buffer);
+        assert_eq!(scripts[0].label, "dev", "{buffer}");
+        assert_eq!(scripts[0].kind, "script");
+        assert_eq!(scripts[0].insert_text, "dev");
+    }
+    assert_eq!(
+        complete("yarn run --require module te")[0].label,
+        "test:unit"
+    );
+    assert_eq!(complete("yarn run inst")[0].kind, "script");
+    assert!(complete("yarn run --binaries-only de").is_empty());
+    assert!(complete("yarn run dev te").is_empty());
+    assert!(complete("yarn dev te").is_empty());
+    assert!(!dir.path().join("SHOULD_NOT_EXIST").exists());
+}
+
+#[test]
+fn yarn_discovers_workspaces_and_completes_the_selected_packages_scripts() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    let outside = dir.path().join("outside");
+    let write_manifest = |directory: &std::path::Path, contents| {
+        fs::create_dir_all(directory).unwrap();
+        fs::write(directory.join("package.json"), contents).unwrap();
+    };
+    write_manifest(
+        &root,
+        r#"{"name":"monorepo","workspaces":["packages/*","tools/{cli,lint}","!packages/excluded"],"scripts":{"build:root":"root"}}"#,
+    );
+    fs::write(root.join("yarn.lock"), "").unwrap();
+    let ui = root.join("packages/ui");
+    write_manifest(
+        &ui,
+        r#"{"name":"@scope/ui","workspaces":{"packages":["plugins/*"]},"scripts":{"build:ui":"touch SHOULD_NOT_EXIST"}}"#,
+    );
+    write_manifest(&ui.join("plugins/demo"), r#"{"name":"@scope/demo"}"#);
+    write_manifest(
+        &root.join("tools/cli"),
+        r#"{"name":"@scope/cli","scripts":{"build:cli":"cli"}}"#,
+    );
+    write_manifest(
+        &root.join("packages/excluded"),
+        r#"{"name":"@scope/excluded"}"#,
+    );
+    write_manifest(
+        &root.join("packages/node_modules"),
+        r#"{"name":"@scope/installed"}"#,
+    );
+    write_manifest(&root.join("packages/invalid"), "{");
+    write_manifest(&outside, r#"{"name":"@scope/outside"}"#);
+    std::os::unix::fs::symlink(&outside, root.join("packages/link")).unwrap();
+    let cwd = ui.join("src");
+    fs::create_dir(&cwd).unwrap();
+
+    let engine = Engine::new();
+    let complete = |buffer| engine.complete(&request(&cwd, buffer), 100).candidates;
+    let names = complete("yarn workspace @scope/");
+    assert_eq!(
+        names.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(),
+        ["@scope/cli", "@scope/demo", "@scope/ui"]
+    );
+    assert_eq!(names[2].insert_text, "@scope/ui");
+    assert_eq!(complete("yarn workspace @scope/ui ru")[0].label, "run");
+    assert_eq!(
+        complete("yarn workspace @scope/ui run bu")[0].label,
+        "build:ui"
+    );
+    assert_eq!(
+        complete("yarn workspace @scope/cli run bu")[0].label,
+        "build:cli"
+    );
+    assert_eq!(complete("yarn run bu")[0].label, "build:ui");
+    assert_eq!(complete("yarn run -T bu")[0].label, "build:root");
+    assert!(complete("yarn workspace @scope/ui bu").is_empty());
+    assert!(complete("yarn workspace @scope/missing run bu").is_empty());
+    assert_eq!(complete("yarn workspaces li")[0].label, "list");
+    assert!(complete("yarn workspaces list --j")
+        .iter()
+        .any(|c| c.label == "--json"));
+    assert!(complete("yarn workspaces focus --pr")
+        .iter()
+        .any(|c| c.label == "--production"));
+    assert!(complete("yarn workspaces foreach --par")
+        .iter()
+        .any(|c| c.label == "--parallel"));
+    assert!(complete("yarn workspaces foreach run --par").is_empty());
+    assert!(!ui.join("SHOULD_NOT_EXIST").exists());
+
+    fs::remove_file(root.join("yarn.lock")).unwrap();
+    assert_eq!(complete("yarn workspace mono")[0].label, "monorepo");
+    assert_eq!(
+        complete("yarn workspace @scope/ui run bu")[0].label,
+        "build:ui"
+    );
+}
+
+#[test]
 fn local_git_branches_are_suggested() {
     let dir = tempfile::tempdir().unwrap();
     let git = |args: &[&str]| {

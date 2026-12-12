@@ -9,6 +9,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod yarn;
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct OptionSpec {
@@ -18,18 +20,26 @@ struct OptionSpec {
     takes_value: bool,
 }
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct SubcommandSpec {
     name: String,
     description: String,
     options: Vec<OptionSpec>,
     generator: Option<String>,
+    #[serde(default)]
+    subcommands: Vec<SubcommandSpec>,
+    #[serde(default)]
+    forward_arguments: bool,
 }
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CommandSpec {
     name: String,
     description: String,
     options: Vec<OptionSpec>,
     subcommands: Vec<SubcommandSpec>,
+    #[serde(default)]
+    script_shorthand: bool,
 }
 
 struct CommandContext<'a> {
@@ -164,11 +174,14 @@ impl Engine {
         let mut candidates = Vec::new();
         let command = context.words.first().map(|s| s.as_str()).unwrap_or("");
         let spec = self.specs.iter().find(|s| s.name == command);
-        let mut expecting_value = None;
-        if let Some(spec) = spec {
+        let mut values_are_paths = true;
+        if let Some(spec) = spec.filter(|spec| spec.script_shorthand) {
+            (candidates, values_are_paths) =
+                yarn::complete(spec, &context.words[1..], &context.prefix, cwd);
+        } else if let Some(spec) = spec {
             let resolved = spec.resolve_arguments(&context.words);
             let subcommand = resolved.subcommand;
-            expecting_value = resolved.expecting_value;
+            let expecting_value = resolved.expecting_value;
             if expecting_value.is_none() {
                 if context.prefix.starts_with('-') {
                     for o in spec
@@ -196,9 +209,9 @@ impl Engine {
                     );
                 }
             }
+            values_are_paths =
+                expecting_value.is_none() || matches!(expecting_value, Some("-C" | "-f"));
         }
-        let values_are_paths =
-            expecting_value.is_none() || matches!(expecting_value, Some("-C" | "-f"));
         if values_are_paths && !context.prefix.starts_with('-') {
             candidates.extend(self.paths(&context.prefix, cwd, command == "cd"));
         }

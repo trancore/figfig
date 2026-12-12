@@ -72,11 +72,12 @@ figfig doctor                         # 接続・権限・位置取得の診断
 
 候補はコンパクトな1行リストで表示し、種類ごとに候補名とアイコンを7色で色分けします。選択中の候補は背景色と左端のマーカーで示し、説明は下部のフッターに表示します。見方とキー操作は[基本操作](docs/guides/usage.md)を参照してください。
 
-コマンド名・パス・主要なgit／brew／npm／pnpm／dockerのサブコマンドとオプションを補完します。gitのローカルブランチと、現在のディレクトリの`package.json`内のscriptsも候補になります。
+コマンド名・パス・主要なgit／brew／npm／pnpm／Yarn／dockerのサブコマンドとオプションを補完します。Gitのローカルブランチやパッケージスクリプトも候補になります。Yarnではワークスペース名と、選んだワークスペースのスクリプトも補完します。
 
 ```sh
 figfig complete 'git ch'        # 補完エンジンの結果をJSONで確認
 figfig complete 'pnpm run ' .   # package.jsonのスクリプトを確認
+figfig complete 'yarn workspace ' /path/to/monorepo
 ```
 
 ## ソースからビルド

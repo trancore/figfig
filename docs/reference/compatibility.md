@@ -33,7 +33,7 @@ JetBrainsはClassicとReworkedを対象とし、廃止済みExperimental 2024は
 
 ## コマンド定義
 
-git、brew、npm、pnpm、dockerの主要なサブコマンドとオプションを定義しています。Gitの動的候補はローカルブランチ、パッケージマネージャーの動的候補は作業ディレクトリのpackage scriptsです。
+git、brew、npm、pnpm、Yarn、dockerの主要なサブコマンドとオプションを定義しています。Gitのローカルブランチ、`package.json`のスクリプト、Yarnのワークスペース名も補完します。Yarnの候補はYarn 4を基準にしており、Yarn Classicでは共通する構文で利用できます。
 
 独自コマンドの定義方法は[コマンド定義の追加](../development/specifications.md)に記載しています。
 

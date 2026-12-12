@@ -27,14 +27,16 @@ While the figfig popup is enabled, pressing Tab with no visible suggestions leav
 | Type | Color | Example input | Source |
 | --- | --- | --- | --- |
 | Command names | Cyan | `gi` | Built-in definitions, executables on PATH, shell commands |
-| Subcommands | Mint | `git ch` | Built-in git, brew, npm, pnpm, and docker definitions |
+| Subcommands | Mint | `git ch` | Built-in git, brew, npm, pnpm, Yarn, and docker definitions, plus Yarn workspace names |
 | Options | Yellow | `git status --s` | Command and subcommand definitions |
 | Directories | Blue | `cd src/` | The working directory and the path being typed |
 | Files | Purple | `cat READ` | The working directory and the path being typed |
 | Git branches | Pink | `git switch ` | Local branches in the current repository |
-| Package scripts | Orange | `pnpm run ` | `scripts` in the working directory's `package.json` |
+| Package scripts | Orange | `pnpm run ` | `scripts` in the current package or the selected Yarn workspace's `package.json` |
 
 Package names, Docker container names, and loading arbitrary Fig specifications or zsh completion functions are outside the current built-in scope. See [Compatibility](../reference/compatibility.md) for details.
+
+Use `yarn run <script>` or `yarn <script>` to complete scripts from the current package. In a monorepo, choose a workspace after `yarn workspace `, then type `run ` to see its scripts. Typing `yarn workspaces li` suggests `list`.
 
 ## Use history suggestions {#履歴予測を使う}
 

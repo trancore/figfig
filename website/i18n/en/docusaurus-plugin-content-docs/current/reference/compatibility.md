@@ -33,7 +33,7 @@ Command substitution, variable expansion, and redirection are outside the suppor
 
 ## Command definitions {#コマンド定義}
 
-Built-in definitions cover major subcommands and options for git, brew, npm, pnpm, and docker. Dynamic Git candidates are local branches. Dynamic package-manager candidates are package scripts in the working directory.
+Built-in definitions cover major subcommands and options for git, brew, npm, pnpm, Yarn, and docker. figfig also suggests local Git branches, scripts from `package.json`, and Yarn workspace names. Yarn suggestions follow Yarn 4 and also work with Yarn Classic where the syntax is shared.
 
 See [Adding command definitions](../development/specifications.md) to define additional commands.
 

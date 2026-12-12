@@ -27,14 +27,16 @@ figfigの候補一覧が有効な間は、候補の表示がないときにTab�
 | 種類 | 色 | 入力例 | 候補の元データ |
 | --- | --- | --- | --- |
 | コマンド名 | シアン | `gi` | 組み込み定義、PATH上の実行ファイル、シェルコマンド |
-| サブコマンド | ミント | `git ch` | git、brew、npm、pnpm、dockerの組み込み定義 |
+| サブコマンド | ミント | `git ch` | git、brew、npm、pnpm、Yarn、dockerの組み込み定義とYarnのワークスペース名 |
 | オプション | 黄 | `git status --s` | コマンド・サブコマンドの定義 |
 | ディレクトリ | 青 | `cd src/` | 作業ディレクトリと入力中のパス |
 | ファイル | 紫 | `cat READ` | 作業ディレクトリと入力中のパス |
 | Gitブランチ | ピンク | `git switch ` | 現在のリポジトリのローカルブランチ |
-| package scripts | オレンジ | `pnpm run ` | 作業ディレクトリの`package.json`にある`scripts` |
+| package scripts | オレンジ | `pnpm run ` | 現在のパッケージまたは選択したYarnワークスペースの`package.json`にある`scripts` |
 
 パッケージ名、Dockerコンテナ名、任意のFig仕様やzsh補完関数の読み込みは、現在の組み込み候補の範囲に含まれていません。詳細は[対応環境](../reference/compatibility.md)に記載しています。
+
+Yarnでは`yarn run <script>`と`yarn <script>`で現在のパッケージのスクリプトを補完します。モノレポでは`yarn workspace `でワークスペース名を選び、`run `に続けてそのワークスペースのスクリプトを選べます。`yarn workspaces li`では`list`が候補に出ます。
 
 ## 履歴予測を使う
 

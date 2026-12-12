@@ -7,21 +7,27 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(super) fn package_manifest(cwd: &Path) -> Option<serde_json::Value> {
+    const MAX_BYTES: u64 = 1024 * 1024;
+    let path = cwd.join("package.json");
+    let metadata = fs::metadata(&path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_BYTES {
+        return None;
+    }
+    let file = fs::File::open(path).ok()?;
+    let mut contents = String::new();
+    file.take(MAX_BYTES + 1)
+        .read_to_string(&mut contents)
+        .ok()?;
+    if contents.len() as u64 > MAX_BYTES {
+        return None;
+    }
+    serde_json::from_str(&contents).ok()
+}
+
 pub(super) fn package_scripts(cwd: &Path) -> Vec<Candidate> {
     // Do not run package manager commands or lifecycle scripts for completion.
-    let path = cwd.join("package.json");
-    let Ok(file) = fs::File::open(path) else {
-        return Vec::new();
-    };
-    let mut contents = String::new();
-    if file
-        .take(1024 * 1024)
-        .read_to_string(&mut contents)
-        .is_err()
-    {
-        return Vec::new();
-    }
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&contents) else {
+    let Some(value) = package_manifest(cwd) else {
         return Vec::new();
     };
     value

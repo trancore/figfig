@@ -41,7 +41,10 @@ description: TypeScriptでサブコマンド・オプションを定義し、Rus
 | 値 | 候補 |
 | --- | --- |
 | `gitBranches` | 現在のリポジトリのローカルブランチ |
-| `packageScripts` | 作業ディレクトリの`package.json`の`scripts` |
+| `packageScripts` | パッケージの`package.json`の`scripts` |
+| `yarnWorkspaces` | Yarnプロジェクトに登録されたワークスペース名 |
+
+Yarnの定義では、コマンドの`scriptShorthand`で`yarn <script>`を補完し、サブコマンドの`subcommands`で`yarn workspaces list`などの階層を定義します。
 
 新しい生成方式を追加する場合は、TypeScriptの型とRust側の`crates/core/src/generators.rs`・`engine.rs`を更新します。
 

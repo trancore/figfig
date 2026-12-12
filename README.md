@@ -74,11 +74,12 @@ Tab returns to its original zsh behavior when the popup is disabled, figfig is p
 
 The popup shows one suggestion per row and uses seven colors for labels and icons by candidate type. A tinted background and a left-edge marker identify the selection. The selected suggestion's description appears in the footer. See [Basic usage](website/i18n/en/docusaurus-plugin-content-docs/current/guides/usage.md) for the color key and keyboard controls.
 
-figfig completes command names, paths, and common subcommands and options for git, brew, npm, pnpm, and docker. It also suggests local Git branches and scripts from the current directory's `package.json`.
+figfig completes command names, paths, and common subcommands and options for git, brew, npm, pnpm, Yarn, and docker. It also suggests local Git branches and package scripts. For Yarn, it completes workspace names and scripts in the selected workspace.
 
 ```sh
 figfig complete 'git ch'        # Inspect completion results as JSON
 figfig complete 'pnpm run ' .   # Inspect package.json script suggestions
+figfig complete 'yarn workspace ' /path/to/monorepo
 ```
 
 ## Build from source

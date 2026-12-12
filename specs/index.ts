@@ -3,6 +3,7 @@ export interface CommandSpec {
   description: string;
   options: OptionSpec[];
   subcommands: SubcommandSpec[];
+  scriptShorthand?: boolean;
 }
 export interface OptionSpec {
   name: string;
@@ -13,7 +14,9 @@ export interface SubcommandSpec {
   name: string;
   description: string;
   options: OptionSpec[];
-  generator?: "gitBranches" | "packageScripts";
+  generator?: "gitBranches" | "packageScripts" | "yarnWorkspaces";
+  subcommands?: SubcommandSpec[];
+  forwardArguments?: boolean;
 }
 function option(name: string, description: string, takesValue = false): OptionSpec {
   return { name, description, takesValue };
@@ -29,6 +32,15 @@ function sub(
 }
 
 const help = option("--help", "Show command help");
+const yarnRun = sub("run", "Run a package script or binary", [
+  option("-T", "Look in the root workspace"),
+  option("--top-level", "Look in the root workspace"),
+  option("-B", "Look for binaries only"),
+  option("--binaries-only", "Look for binaries only"),
+  option("--inspect", "Enable the Node.js inspector"),
+  option("--inspect-brk", "Pause at startup in the Node.js inspector"),
+  option("--require", "Preload a Node.js module", true),
+], "packageScripts");
 
 export const specs: CommandSpec[] = [
   {
@@ -165,6 +177,83 @@ export const specs: CommandSpec[] = [
       ] : [])
     ],
   })),
+  {
+    name: "yarn",
+    description: "JavaScript package manager",
+    options: [help, option("--version", "Show version")],
+    scriptShorthand: true,
+    subcommands: [
+      sub("install", "Install project dependencies", [
+        option("--immutable", "Require the lockfile to stay unchanged"),
+        option("--immutable-cache", "Require the cache to stay unchanged"),
+        option("--check-cache", "Verify cached packages against their checksums"),
+        option("--mode", "Select an install mode", true),
+      ]),
+      sub("add", "Add a dependency", [
+        option("-D", "Add a development dependency"),
+        option("--dev", "Add a development dependency"),
+        option("-P", "Add a peer dependency"),
+        option("--peer", "Add a peer dependency"),
+        option("-O", "Add an optional dependency"),
+        option("--optional", "Add an optional dependency"),
+        option("-E", "Use an exact version"),
+        option("--exact", "Use an exact version"),
+      ]),
+      sub("remove", "Remove a dependency"),
+      sub("up", "Upgrade dependencies", [
+        option("-i", "Choose upgrades interactively"),
+        option("--interactive", "Choose upgrades interactively"),
+        option("-R", "Resolve matching packages recursively"),
+        option("--recursive", "Resolve matching packages recursively"),
+      ]),
+      yarnRun,
+      {
+        ...sub("dlx", "Run a package in a temporary environment", [
+          option("-p", "Choose a package to install", true),
+          option("--package", "Choose a package to install", true),
+          option("-q", "Report critical errors only"),
+          option("--quiet", "Report critical errors only"),
+        ]),
+        forwardArguments: true,
+      },
+      sub("exec", "Execute a shell command"),
+      sub("init", "Create a package.json"),
+      sub("info", "Show information about dependencies"),
+      {
+        ...sub("workspace", "Run a command in a workspace", [], "yarnWorkspaces"),
+        subcommands: [yarnRun],
+      },
+      {
+        ...sub("workspaces", "Manage project workspaces"),
+        subcommands: [
+          sub("list", "List project workspaces", [
+            option("--json", "Output newline-delimited JSON"),
+            option("-v", "Show workspace dependencies"),
+            option("--verbose", "Show workspace dependencies"),
+            option("--no-private", "Exclude private workspaces"),
+          ]),
+          sub("focus", "Install selected workspaces and their dependencies", [
+            option("-A", "Install all workspaces"),
+            option("--all", "Install all workspaces"),
+            option("--production", "Install production dependencies only"),
+          ]),
+          {
+            ...sub("foreach", "Run a command across workspaces", [
+              option("-A", "Run in all workspaces"),
+              option("--all", "Run in all workspaces"),
+              option("-p", "Run commands in parallel"),
+              option("--parallel", "Run commands in parallel"),
+              option("-j", "Set the number of parallel jobs", true),
+              option("--jobs", "Set the number of parallel jobs", true),
+              option("-t", "Run workspace dependencies first"),
+              option("--topological", "Run workspace dependencies first"),
+            ]),
+            forwardArguments: true,
+          },
+        ],
+      },
+    ],
+  },
   {
     name: "docker",
     description: "Manage containers and images",

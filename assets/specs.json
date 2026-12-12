@@ -595,6 +595,363 @@
     ]
   },
   {
+    "name": "yarn",
+    "description": "JavaScript package manager",
+    "options": [
+      {
+        "name": "--help",
+        "description": "Show command help",
+        "takesValue": false
+      },
+      {
+        "name": "--version",
+        "description": "Show version",
+        "takesValue": false
+      }
+    ],
+    "scriptShorthand": true,
+    "subcommands": [
+      {
+        "name": "install",
+        "description": "Install project dependencies",
+        "options": [
+          {
+            "name": "--immutable",
+            "description": "Require the lockfile to stay unchanged",
+            "takesValue": false
+          },
+          {
+            "name": "--immutable-cache",
+            "description": "Require the cache to stay unchanged",
+            "takesValue": false
+          },
+          {
+            "name": "--check-cache",
+            "description": "Verify cached packages against their checksums",
+            "takesValue": false
+          },
+          {
+            "name": "--mode",
+            "description": "Select an install mode",
+            "takesValue": true
+          }
+        ]
+      },
+      {
+        "name": "add",
+        "description": "Add a dependency",
+        "options": [
+          {
+            "name": "-D",
+            "description": "Add a development dependency",
+            "takesValue": false
+          },
+          {
+            "name": "--dev",
+            "description": "Add a development dependency",
+            "takesValue": false
+          },
+          {
+            "name": "-P",
+            "description": "Add a peer dependency",
+            "takesValue": false
+          },
+          {
+            "name": "--peer",
+            "description": "Add a peer dependency",
+            "takesValue": false
+          },
+          {
+            "name": "-O",
+            "description": "Add an optional dependency",
+            "takesValue": false
+          },
+          {
+            "name": "--optional",
+            "description": "Add an optional dependency",
+            "takesValue": false
+          },
+          {
+            "name": "-E",
+            "description": "Use an exact version",
+            "takesValue": false
+          },
+          {
+            "name": "--exact",
+            "description": "Use an exact version",
+            "takesValue": false
+          }
+        ]
+      },
+      {
+        "name": "remove",
+        "description": "Remove a dependency",
+        "options": []
+      },
+      {
+        "name": "up",
+        "description": "Upgrade dependencies",
+        "options": [
+          {
+            "name": "-i",
+            "description": "Choose upgrades interactively",
+            "takesValue": false
+          },
+          {
+            "name": "--interactive",
+            "description": "Choose upgrades interactively",
+            "takesValue": false
+          },
+          {
+            "name": "-R",
+            "description": "Resolve matching packages recursively",
+            "takesValue": false
+          },
+          {
+            "name": "--recursive",
+            "description": "Resolve matching packages recursively",
+            "takesValue": false
+          }
+        ]
+      },
+      {
+        "name": "run",
+        "description": "Run a package script or binary",
+        "options": [
+          {
+            "name": "-T",
+            "description": "Look in the root workspace",
+            "takesValue": false
+          },
+          {
+            "name": "--top-level",
+            "description": "Look in the root workspace",
+            "takesValue": false
+          },
+          {
+            "name": "-B",
+            "description": "Look for binaries only",
+            "takesValue": false
+          },
+          {
+            "name": "--binaries-only",
+            "description": "Look for binaries only",
+            "takesValue": false
+          },
+          {
+            "name": "--inspect",
+            "description": "Enable the Node.js inspector",
+            "takesValue": false
+          },
+          {
+            "name": "--inspect-brk",
+            "description": "Pause at startup in the Node.js inspector",
+            "takesValue": false
+          },
+          {
+            "name": "--require",
+            "description": "Preload a Node.js module",
+            "takesValue": true
+          }
+        ],
+        "generator": "packageScripts"
+      },
+      {
+        "name": "dlx",
+        "description": "Run a package in a temporary environment",
+        "options": [
+          {
+            "name": "-p",
+            "description": "Choose a package to install",
+            "takesValue": true
+          },
+          {
+            "name": "--package",
+            "description": "Choose a package to install",
+            "takesValue": true
+          },
+          {
+            "name": "-q",
+            "description": "Report critical errors only",
+            "takesValue": false
+          },
+          {
+            "name": "--quiet",
+            "description": "Report critical errors only",
+            "takesValue": false
+          }
+        ],
+        "forwardArguments": true
+      },
+      {
+        "name": "exec",
+        "description": "Execute a shell command",
+        "options": []
+      },
+      {
+        "name": "init",
+        "description": "Create a package.json",
+        "options": []
+      },
+      {
+        "name": "info",
+        "description": "Show information about dependencies",
+        "options": []
+      },
+      {
+        "name": "workspace",
+        "description": "Run a command in a workspace",
+        "options": [],
+        "generator": "yarnWorkspaces",
+        "subcommands": [
+          {
+            "name": "run",
+            "description": "Run a package script or binary",
+            "options": [
+              {
+                "name": "-T",
+                "description": "Look in the root workspace",
+                "takesValue": false
+              },
+              {
+                "name": "--top-level",
+                "description": "Look in the root workspace",
+                "takesValue": false
+              },
+              {
+                "name": "-B",
+                "description": "Look for binaries only",
+                "takesValue": false
+              },
+              {
+                "name": "--binaries-only",
+                "description": "Look for binaries only",
+                "takesValue": false
+              },
+              {
+                "name": "--inspect",
+                "description": "Enable the Node.js inspector",
+                "takesValue": false
+              },
+              {
+                "name": "--inspect-brk",
+                "description": "Pause at startup in the Node.js inspector",
+                "takesValue": false
+              },
+              {
+                "name": "--require",
+                "description": "Preload a Node.js module",
+                "takesValue": true
+              }
+            ],
+            "generator": "packageScripts"
+          }
+        ]
+      },
+      {
+        "name": "workspaces",
+        "description": "Manage project workspaces",
+        "options": [],
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "List project workspaces",
+            "options": [
+              {
+                "name": "--json",
+                "description": "Output newline-delimited JSON",
+                "takesValue": false
+              },
+              {
+                "name": "-v",
+                "description": "Show workspace dependencies",
+                "takesValue": false
+              },
+              {
+                "name": "--verbose",
+                "description": "Show workspace dependencies",
+                "takesValue": false
+              },
+              {
+                "name": "--no-private",
+                "description": "Exclude private workspaces",
+                "takesValue": false
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "description": "Install selected workspaces and their dependencies",
+            "options": [
+              {
+                "name": "-A",
+                "description": "Install all workspaces",
+                "takesValue": false
+              },
+              {
+                "name": "--all",
+                "description": "Install all workspaces",
+                "takesValue": false
+              },
+              {
+                "name": "--production",
+                "description": "Install production dependencies only",
+                "takesValue": false
+              }
+            ]
+          },
+          {
+            "name": "foreach",
+            "description": "Run a command across workspaces",
+            "options": [
+              {
+                "name": "-A",
+                "description": "Run in all workspaces",
+                "takesValue": false
+              },
+              {
+                "name": "--all",
+                "description": "Run in all workspaces",
+                "takesValue": false
+              },
+              {
+                "name": "-p",
+                "description": "Run commands in parallel",
+                "takesValue": false
+              },
+              {
+                "name": "--parallel",
+                "description": "Run commands in parallel",
+                "takesValue": false
+              },
+              {
+                "name": "-j",
+                "description": "Set the number of parallel jobs",
+                "takesValue": true
+              },
+              {
+                "name": "--jobs",
+                "description": "Set the number of parallel jobs",
+                "takesValue": true
+              },
+              {
+                "name": "-t",
+                "description": "Run workspace dependencies first",
+                "takesValue": false
+              },
+              {
+                "name": "--topological",
+                "description": "Run workspace dependencies first",
+                "takesValue": false
+              }
+            ],
+            "forwardArguments": true
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "docker",
     "description": "Manage containers and images",
     "options": [

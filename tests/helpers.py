@@ -21,6 +21,8 @@ class Backend:
         self.connections = []
         self.workers = []
         self.messages = []
+        self.message_received = threading.Condition()
+        self.completion_fixture = None
         self.paused = False
         self.settings = {"popupEnabled": True, "historyEnabled": True, "maxCandidates": 8}
         self.terminal = os.environ.get("FIGFIG_FIXTURE_TERMINAL", "Fixture")
@@ -47,13 +49,37 @@ class Backend:
     def send(self, conn, message):
         conn.sendall((json.dumps(message) + "\n").encode())
 
+    def wait_for_message(self, predicate, timeout=8):
+        with self.message_received:
+            def match():
+                return next((message for message in self.messages if predicate(message)), None)
+
+            message = self.message_received.wait_for(match, timeout)
+            if message is None:
+                raise AssertionError(f"No matching backend message: {self.messages[-4:]!r}")
+            return message
+
+    def default_completion(self, request):
+        buffer = request["buffer"]
+        if buffer.startswith("echo fig") and " " not in buffer[5:]:
+            return {
+                "replaceStart": 5, "replaceEnd": len(buffer), "selected": 0,
+                "candidates": [{"label": value, "insertText": value, "description": "Fixture", "kind": "file", "appendSpace": True} for value in ["figfig_one", "figfig_two"]],
+            }
+        if buffer in ("echo figfig_one ", "echo figfig_two "):
+            return {"replaceStart": len(buffer), "replaceEnd": len(buffer), "selected": 0, "candidates": []}
+        result = subprocess.run([str(CLI), "complete", buffer, request["cwd"]], capture_output=True, text=True, check=True)
+        return json.loads(result.stdout)
+
     def serve(self, conn):
         try:
             self.send(conn, {"type": "preferences", "settings": self.settings, "paused": self.paused})
             with conn.makefile("rb") as stream:
                 for line in stream:
                     msg = json.loads(line)
-                    self.messages.append(msg)
+                    with self.message_received:
+                        self.messages.append(msg)
+                        self.message_received.notify_all()
                     kind = msg["type"]
                     if kind == "setupCursor":
                         self.send(conn, {"type": "ack"})
@@ -77,17 +103,11 @@ class Backend:
                         break
                     elif kind == "complete":
                         request = msg["request"]
-                        buffer = request["buffer"]
-                        if buffer.startswith("echo fig"):
-                            response = {
-                                "sessionId": request["sessionId"], "revision": request["revision"],
-                                "replaceStart": 5, "replaceEnd": len(buffer), "selected": 0, "visible": True,
-                                "candidates": [{"label": value, "insertText": value, "description": "Fixture", "kind": "file", "appendSpace": True} for value in ["figfig_one", "figfig_two"]],
-                            }
-                        else:
-                            result = subprocess.run([str(CLI), "complete", buffer, request["cwd"]], capture_output=True, text=True, check=True)
-                            response = json.loads(result.stdout)
-                            response.update(sessionId=request["sessionId"], revision=request["revision"], visible=True)
+                        fixture = self.completion_fixture or self.default_completion
+                        response = fixture(request)
+                        if response is None:
+                            continue
+                        response.update(sessionId=request["sessionId"], revision=request["revision"], visible=bool(response["candidates"]))
                         self.send(conn, {"type": "completion", "response": response})
         except (OSError, ValueError, subprocess.SubprocessError):
             pass

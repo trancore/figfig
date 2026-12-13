@@ -12,9 +12,11 @@ typeset -g _figfig_session="$$-${EPOCHREALTIME}"
 typeset -gi _figfig_revision=0 _figfig_visible=0 _figfig_selected=1
 typeset -gi _figfig_popup_enabled=1
 typeset -gi _figfig_last_cursor=-1
+typeset -gi _figfig_waiting=0
 typeset -gi _figfig_start=0 _figfig_end=0 _figfig_read_fd=-1 _figfig_write_fd=-1
 typeset -g _figfig_last_buffer='' _figfig_suppressed='' _figfig_helper_pid=''
-typeset -ga _figfig_insert=() _figfig_space=()
+typeset -g _figfig_followup=''
+typeset -ga _figfig_insert=() _figfig_insert_mode=()
 typeset -gA _figfig_original=()
 typeset -gi _figfig_zed_fd=-1
 typeset -g _figfig_zed_cursor=''
@@ -24,7 +26,7 @@ _figfig_send() {
   (( _figfig_write_fd >= 0 )) || return 0
   # Six NUL-delimited fields, written using zsh builtins only.
   local detail=$(( _figfig_selected - 1 ))
-  [[ $1 == complete ]] && detail=$_figfig_zed_cursor
+  [[ $1 == complete || $1 == complete-directory ]] && detail=$_figfig_zed_cursor
   print -rn -u $_figfig_write_fd -- "$1"$'\0'"$_figfig_revision"$'\0'"$CURSOR"$'\0'"$PWD"$'\0'"$BUFFER"$'\0'"$detail"$'\0' 2>/dev/null || _figfig_disconnect
 }
 
@@ -78,7 +80,8 @@ _figfig_disconnect() {
     exec {_figfig_write_fd}>&-
   fi
   _figfig_read_fd=-1 _figfig_write_fd=-1 _figfig_visible=0
-  _figfig_insert=() _figfig_space=()
+  _figfig_insert=() _figfig_insert_mode=()
+  _figfig_followup='' _figfig_waiting=0
 }
 
 _figfig_connect() {
@@ -103,19 +106,25 @@ _figfig_receive() {
   if [[ ${fields[1]-} == P ]]; then
     typeset -g FIGFIG_HISTORY_ENABLED=${fields[2]:-1}
     _figfig_popup_enabled=${fields[3]:-1}
+    if (( ! _figfig_popup_enabled && (_figfig_visible || _figfig_waiting) )); then
+      _figfig_hide
+    fi
     _figfig_history
     zle -R
     return 0
   fi
   [[ ${fields[1]-} == R && ${fields[2]-} == $_figfig_revision ]] || return 0
-  [[ $BUFFER != $_figfig_suppressed ]] || return 0
+  (( _figfig_popup_enabled )) || return 0
+  [[ $BUFFER == $_figfig_last_buffer && $CURSOR == $_figfig_last_cursor &&
+     $BUFFER != $_figfig_suppressed ]] || return 0
+  _figfig_waiting=0
   _figfig_start=${fields[3]} _figfig_end=${fields[4]} _figfig_visible=${fields[5]}
-  _figfig_insert=() _figfig_space=()
+  _figfig_insert=() _figfig_insert_mode=()
   local -i count=${fields[6]:-0} i
   (( count <= 12 && ${#fields} == 6 + count * 2 )) || { _figfig_visible=0; return 0; }
   for (( i=1; i<=count; ++i )); do
     _figfig_insert+=( "${(Q)fields[$(( 5 + i * 2 ))]}" )
-    _figfig_space+=( "${fields[$(( 6 + i * 2 ))]}" )
+    _figfig_insert_mode+=( "${fields[$(( 6 + i * 2 ))]}" )
   done
   _figfig_selected=1
   (( count > 0 )) || _figfig_visible=0
@@ -124,7 +133,8 @@ _figfig_receive() {
 
 _figfig_hide() {
   _figfig_visible=0
-  _figfig_insert=() _figfig_space=()
+  _figfig_insert=() _figfig_insert_mode=()
+  _figfig_followup='' _figfig_waiting=0
   (( ++_figfig_revision ))
   _figfig_send hide
 }
@@ -156,20 +166,25 @@ _figfig_redraw() {
     return 0
   fi
   if [[ $BUFFER != $_figfig_last_buffer || $CURSOR != $_figfig_last_cursor ]]; then
-    _figfig_visible=0
-    # Let ZLE finish processing a burst of keys before asking for geometry.
-    (( _figfig_zed_fd >= 0 && (PENDING || KEYS_QUEUED_COUNT) )) && return 0
-    _figfig_last_buffer=$BUFFER
-    _figfig_last_cursor=$CURSOR
-    if [[ $BUFFER != $_figfig_suppressed ]]; then
-      _figfig_suppressed=''
-      (( ++_figfig_revision ))
-      if [[ $KEYMAP != vicmd ]]; then
-        _figfig_zed_query_cursor
-        _figfig_send complete
-      else
-        _figfig_send hide
-      fi
+    _figfig_followup='' _figfig_waiting=0
+  elif [[ -z $_figfig_followup ]]; then
+    return 0
+  fi
+  _figfig_visible=0
+  # Let ZLE finish processing a burst of keys before asking for geometry.
+  (( _figfig_zed_fd >= 0 && (PENDING || KEYS_QUEUED_COUNT) )) && return 0
+  _figfig_last_buffer=$BUFFER
+  _figfig_last_cursor=$CURSOR
+  if [[ $BUFFER != $_figfig_suppressed ]]; then
+    local operation=${_figfig_followup:-complete}
+    _figfig_followup='' _figfig_suppressed=''
+    (( ++_figfig_revision ))
+    if [[ $KEYMAP != vicmd ]]; then
+      _figfig_zed_query_cursor
+      _figfig_send "$operation"
+    else
+      _figfig_waiting=0
+      _figfig_send hide
     fi
   fi
 }
@@ -185,16 +200,35 @@ _figfig_line_finish() {
 }
 
 _figfig_accept() {
-  (( _figfig_visible && ${#_figfig_insert} )) || return 1
-  local left='' right='' insert=${_figfig_insert[$_figfig_selected]}
+  (( _figfig_popup_enabled && _figfig_visible && ${#_figfig_insert} )) || return 1
+  [[ $BUFFER == $_figfig_last_buffer && $CURSOR == $_figfig_last_cursor ]] || return 1
+  local old_buffer=$BUFFER left='' right='' insert=${_figfig_insert[$_figfig_selected]}
+  local mode=${_figfig_insert_mode[$_figfig_selected]}
+  local -i old_cursor=$CURSOR skip_separator=0
   (( _figfig_start > 0 )) && left=${BUFFER[1,$_figfig_start]}
   (( _figfig_end < ${#BUFFER} )) && right=${BUFFER[$(( _figfig_end + 1 )),-1]}
-  [[ ${_figfig_space[$_figfig_selected]} == 1 && $right != ' '* ]] && insert+=' '
+  if [[ $mode == 1 ]]; then
+    if [[ $right == ' '* || $right == $'\t'* ]]; then
+      skip_separator=1
+    else
+      insert+=' '
+    fi
+  fi
   BUFFER="$left$insert$right"
-  CURSOR=$(( ${#left} + ${#insert} ))
+  CURSOR=$(( ${#left} + ${#insert} + skip_separator ))
   POSTDISPLAY=''
-  _figfig_suppressed=$BUFFER _figfig_last_buffer=$BUFFER
+  _figfig_last_buffer=$BUFFER _figfig_last_cursor=$CURSOR
   _figfig_hide
+  if [[ $mode == d ]]; then
+    _figfig_followup=complete-directory
+  elif [[ $BUFFER != "$old_buffer" || $CURSOR != $old_cursor ]]; then
+    _figfig_followup=complete
+  fi
+  if [[ -n $_figfig_followup ]] && (( _figfig_write_fd >= 0 )); then
+    _figfig_suppressed='' _figfig_waiting=1
+  else
+    _figfig_followup='' _figfig_suppressed=$BUFFER
+  fi
   return 0
 }
 
@@ -210,6 +244,10 @@ _figfig_key() {
       ;;
     accept)
       _figfig_accept && return 0
+      if (( _figfig_waiting )) &&
+         [[ $BUFFER == $_figfig_last_buffer && $CURSOR == $_figfig_last_cursor ]]; then
+        return 0
+      fi
       ;;
     up|down)
       if (( _figfig_visible && ${#_figfig_insert} )); then
@@ -233,7 +271,7 @@ _figfig_key() {
       fi
       ;;
     escape)
-      if (( _figfig_visible )); then
+      if (( _figfig_visible || _figfig_waiting )); then
         _figfig_suppressed=$BUFFER
         _figfig_hide
         return 0

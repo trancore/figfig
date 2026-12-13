@@ -45,7 +45,7 @@ pub async fn run(session_id: String) -> Result<()> {
                 let [operation, revision, cursor, cwd, buffer, detail] = fields;
                 let revision = revision.parse::<u64>().unwrap_or(0);
                 let message = match operation.as_str() {
-                    "complete" => {
+                    "complete" | "complete-directory" => {
                         latest_revision = revision;
                         dismissed = false;
                         ClientMessage::Complete {
@@ -54,6 +54,7 @@ pub async fn run(session_id: String) -> Result<()> {
                                 revision,
                                 cursor: cursor.parse().unwrap_or(0),
                                 cwd,
+                                descend_directory: operation == "complete-directory",
                                 buffer,
                                 terminal_pid,
                                 terminal_size: zed_tty.as_ref().and_then(|tty| terminal_size(tty, &detail)),
@@ -141,7 +142,14 @@ fn write_shell_response(response: &CompletionResponse) -> Result<()> {
     for candidate in &response.candidates {
         // quote twice: the first represents shell insertion, the second is transport.
         words.push(figfig_core::parser::shell_quote(&candidate.insert_text));
-        words.push(if candidate.append_space { "1" } else { "0" }.into());
+        let insertion_mode = if candidate.kind == "directory" {
+            "d"
+        } else if candidate.append_space {
+            "1"
+        } else {
+            "0"
+        };
+        words.push(insertion_mode.into());
     }
     let stdout = std::io::stdout();
     let mut out = stdout.lock();

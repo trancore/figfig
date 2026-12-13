@@ -12,6 +12,9 @@ pub struct CompletionRequest {
     /// Unicode scalar offset, matching ZLE's CURSOR in a UTF-8 locale.
     pub cursor: usize,
     pub cwd: String,
+    /// Complete the contents of the directory at the cursor.
+    #[serde(default)]
+    pub descend_directory: bool,
     #[serde(default)]
     pub terminal_pid: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -232,6 +235,7 @@ mod tests {
             buffer: "git".into(),
             cursor: 3,
             cwd: "/".into(),
+            descend_directory: false,
             terminal_pid: 0,
             terminal_size: None,
         };

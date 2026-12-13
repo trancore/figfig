@@ -130,6 +130,7 @@ fn complete(args: &[String]) -> Result<()> {
         buffer: buffer.clone(),
         cursor: buffer.chars().count(),
         cwd: cwd.to_string_lossy().into(),
+        descend_directory: false,
         terminal_pid: 0,
         terminal_size: None,
     };

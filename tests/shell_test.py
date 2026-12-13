@@ -18,6 +18,14 @@ CLI = ROOT / "target/debug/figfig"
 from helpers import Backend
 
 
+def fixture_completion(start, end, *, label=None, insert_text=None, kind="file"):
+    candidates = [] if label is None else [{
+        "label": label, "insertText": insert_text or label, "description": "Fixture",
+        "kind": kind, "appendSpace": kind != "directory",
+    }]
+    return {"replaceStart": start, "replaceEnd": end, "selected": 0, "candidates": candidates}
+
+
 class Shell:
     def __init__(self, directory, *, zed=False):
         self.directory = directory
@@ -46,7 +54,7 @@ eval \"$({CLI} init zsh)\"
 print -s -- 'echo history_completed'
 _test_probe() {{
   print -r -- \"$BUFFER\" \"$_figfig_visible\" > \"$TEST_PROBE\"
-  print -r -- \"fds=$_figfig_read_fd,$_figfig_write_fd rev=$_figfig_revision count=${{#_figfig_insert}} monitor=$options[monitor] popup=$_figfig_popup_enabled\" >> \"$TEST_PROBE\"
+  print -r -- \"fds=$_figfig_read_fd,$_figfig_write_fd rev=$_figfig_revision count=${{#_figfig_insert}} monitor=$options[monitor] popup=$_figfig_popup_enabled waiting=$_figfig_waiting history=${{FIGFIG_HISTORY_ENABLED:-1}}\" >> \"$TEST_PROBE\"
   print -r -- '__PROBE_READY__' > /dev/tty
 }}
 zle -N _test_probe
@@ -132,7 +140,8 @@ class ShellIntegration(unittest.TestCase):
         self.shell.send("echo fig")
         self.shell.wait_state(lambda text, visible: text == "echo fig" and visible == "1")
         self.shell.send("\r")
-        self.shell.wait_state(lambda text, visible: text == "echo figfig_one " and visible == "0")
+        self.shell.wait_state(lambda text, visible: (text, visible) == ("echo figfig_one ", "0")
+                              and "waiting=0" in self.shell.probe.read_text())
         self.shell.send("\r")
         output = self.shell.wait_output(b"FIGFIG_PROMPT> ")
         self.assertIn(b"\r\nfigfig_one\r\n", output)
@@ -144,6 +153,114 @@ class ShellIntegration(unittest.TestCase):
         self.shell.wait_state(lambda text, visible: text == "echo figfig_two " and visible == "0")
         self.shell.send("\t")
         self.assertEqual(self.shell.state(), ("echo figfig_two ", "0"))
+
+    def completion_for(self, buffer):
+        return self.backend.wait_for_message(
+            lambda message: message["type"] == "complete"
+            and message["request"]["buffer"] == buffer
+        )["request"]
+
+    def test_tab_then_enter_accept_consecutive_completions(self):
+        (self.directory / "package.json").write_text('{"scripts":{"build:fixture":"echo fixture"}}')
+        self.shell.send("yarn ru")
+        self.shell.wait_state(lambda text, visible: (text, visible) == ("yarn ru", "1"))
+
+        self.shell.send("\t")
+        # Observe the request before sending any additional keys, even the probe widget.
+        request = self.completion_for("yarn run ")
+        self.assertEqual(request["cursor"], len("yarn run "))
+        self.assertFalse(request["descendDirectory"])
+        self.shell.wait_state(lambda text, visible: (text, visible) == ("yarn run ", "1"))
+
+        self.shell.send("\r")
+        self.completion_for("yarn run build:fixture ")
+        self.shell.wait_state(lambda text, _: text == "yarn run build:fixture ")
+
+    def test_directory_acceptance_continues_without_inserting_a_trailing_slash(self):
+        (self.directory / "日本 folder" / "components").mkdir(parents=True)
+        parent = "cd '日本 folder'"
+        child = "cd '日本 folder/components'"
+
+        def directory_completion(request):
+            if request["descendDirectory"] and request["buffer"] == parent:
+                return fixture_completion(
+                    3, len(parent), label="日本 folder/components",
+                    insert_text="'日本 folder/components'", kind="directory",
+                )
+            if request["descendDirectory"] and request["buffer"] == child:
+                return fixture_completion(3, len(child))
+            return self.backend.default_completion(request)
+
+        self.backend.completion_fixture = directory_completion
+        self.shell.send(parent)
+        self.shell.wait_state(lambda text, visible: (text, visible) == (parent, "1"))
+
+        self.shell.send("\t")
+        descended = self.backend.wait_for_message(
+            lambda message: message["type"] == "complete" and message["request"]["descendDirectory"]
+        )["request"]
+        self.assertEqual((descended["buffer"], descended["cursor"]), (parent, len(parent)))
+        self.shell.wait_state(lambda text, visible: (text, visible) == (parent, "1"))
+
+        self.shell.send("\t")
+        request = self.completion_for(child)
+        self.assertTrue(request["descendDirectory"])
+        self.assertEqual(request["cursor"], len(child))
+        self.shell.wait_state(lambda text, visible: (text, visible) == (child, "0")
+                              and "waiting=0" in self.shell.probe.read_text())
+
+    def test_acceptance_advances_across_an_existing_separator(self):
+        before = "yarn ru"
+        suffix = "  keep"
+        continued = "yarn run" + suffix
+
+        def middle_completion(request):
+            if request["buffer"] == before + suffix and request["cursor"] == len(before):
+                return fixture_completion(5, len(before), label="run", kind="subcommand")
+            if request["buffer"] == continued:
+                return fixture_completion(request["cursor"], request["cursor"])
+            return self.backend.default_completion(request)
+
+        self.backend.completion_fixture = middle_completion
+        self.shell.send(before + suffix)
+        self.shell.send(b"\x02" * len(suffix))
+        self.shell.wait_state(lambda text, visible: (text, visible) == (before + suffix, "1"))
+        self.shell.send("\t")
+        request = self.completion_for(continued)
+        self.assertEqual(request["cursor"], len("yarn run "))
+
+    def test_enter_waits_and_escape_discards_a_delayed_followup(self):
+        accepted = "echo figfig_one "
+
+        def delayed_completion(request):
+            if request["buffer"] == accepted:
+                return None
+            return self.backend.default_completion(request)
+
+        self.backend.completion_fixture = delayed_completion
+        self.shell.send("echo fig")
+        self.shell.wait_state(lambda text, visible: (text, visible) == ("echo fig", "1"))
+        self.shell.send("\r\r\t")
+        request = self.completion_for(accepted)
+        self.shell.wait_state(lambda text, visible: (text, visible) == (accepted, "0")
+                              and "waiting=1" in self.shell.probe.read_text())
+        self.shell.send(b"\x1b")
+        self.backend.wait_for_message(
+            lambda message: message["type"] == "hide" and message["revision"] > request["revision"]
+        )
+        response = fixture_completion(len(accepted), len(accepted), label="late")
+        response.update(sessionId=request["sessionId"], revision=request["revision"], visible=True)
+        connection = self.backend.connections[-1]
+        self.backend.send(connection, {"type": "completion", "response": response})
+        self.backend.send(connection, {
+            "type": "preferences", "settings": {**self.backend.settings, "historyEnabled": False},
+            "paused": False,
+        })
+        self.shell.wait_state(lambda text, visible: (text, visible) == (accepted, "0")
+                              and "waiting=0 history=0" in self.shell.probe.read_text())
+        self.shell.send("\r")
+        output = self.shell.wait_output(b"FIGFIG_PROMPT> ")
+        self.assertIn(b"\r\nfigfig_one\r\n", output)
 
     def test_tab_without_figfig_candidates_keeps_input(self):
         command = "figfig_no_matching_command_xyz"
@@ -223,6 +340,13 @@ class ShellIntegration(unittest.TestCase):
         self.assertEqual(request["terminalSize"]["cursor"], {
             "row": 3, "column": 25, "rows": 18, "columns": 162,
         })
+
+        shell.send("\t")
+        shell.wait_output(b"\x1b[5n\x1b[6n")
+        shell.send(b"\x1b[0n\x1b[3;33R")
+        followup = self.completion_for("echo figfig_one ")
+        self.assertGreater(followup["revision"], request["revision"])
+        self.assertEqual(followup["terminalSize"]["cursor"]["column"], 33)
 
     def test_zed_discards_a_cursor_report_after_the_query_timed_out(self):
         shell = Shell(self.directory, zed=True)

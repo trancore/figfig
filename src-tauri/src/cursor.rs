@@ -99,6 +99,7 @@ mod tests {
                     buffer: "git ch".into(),
                     cursor: 6,
                     cwd: "/".into(),
+                    descend_directory: false,
                     terminal_pid: 42,
                     terminal_size: None,
                 },

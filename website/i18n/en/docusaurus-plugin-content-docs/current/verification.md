@@ -82,14 +82,15 @@ These checks form the initial test foundation. Visual baselines depend on stable
 Run `figfig setup` and `figfig permissions`, open a new shell, and perform the following checks in **both Terminal.app and iTerm2**. Record the observed behavior alongside automated results.
 
 - Type `git ch` and verify that suggestions appear near the cursor while keyboard focus stays in the terminal.
-- Select with arrows, insert with Tab or Enter, and execute with the next Enter. After Esc, suggestions should reappear when input is edited.
+- Select with arrows and insert with Tab or Enter. Verify that further suggestions appear at the new cursor position and that Enter executes when the list is empty or after Esc.
+- Accept `cd src`, check the candidate label and input, then select a child to extend the path to `cd src/components`.
 - Check contextual suggestions for `git status --s`, `git switch fe`, and `pnpm run te`.
 - Create filenames containing Japanese characters, spaces, and quotes. Verify that insertion produces a single argument.
 - Check Japanese IME composition, candidate selection, and confirmation with the expected input behavior.
 - Check multiline input, wrapped lines, and replacement ranges while editing within a word.
 - Switch between apps, tabs, and iTerm2 panes. Verify dismissal and new suggestions after editing at the destination.
 - Move and resize windows, use full screen and mixed-scale displays, and check placement near the bottom edge of the screen.
-- With the figfig popup enabled, press Tab when there are no suggestions and again just after inserting a suggestion. Verify that zsh completions stay hidden. Check that stopping the helper, disabling the popup, or pausing figfig restores the original Tab binding.
+- With the figfig popup enabled, verify that Tab leaves the input unchanged when the list is empty. Check that stopping the helper, disabling the popup, or pausing figfig restores the original Tab binding.
 - Verify automatic helper startup from the shell and CLI-based control.
 - Verify pause and resume, `config set history false`, preference saving, and loading after restart.
 - Load figfig after initializing the prompt and verify that completions work.

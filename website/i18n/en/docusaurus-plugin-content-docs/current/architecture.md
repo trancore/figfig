@@ -24,7 +24,7 @@ flowchart LR
 
 Protocol version 1 uses JSON messages tagged by `type`. Each message occupies one line and has a maximum frame size of 256 KiB. Newlines inside JSON strings are escaped. Partial incoming frames survive cancellation of the read future.
 
-A `complete` message contains a `request` with `sessionId`, `revision`, `buffer`, `cursor`, `cwd`, and `terminalPid`. `cursor` and the response's `replaceStart` and `replaceEnd` use **Unicode scalar offsets** in a zero-based, half-open range. UTF-8 byte counts and JavaScript UTF-16 lengths use different units.
+A `complete` message contains a `request` with `sessionId`, `revision`, `buffer`, `cursor`, `cwd`, and `terminalPid`. The `descendDirectory` flag requests the contents of the accepted directory at the cursor. `cursor` and the response's `replaceStart` and `replaceEnd` use **Unicode scalar offsets** in a zero-based, half-open range. UTF-8 byte counts and JavaScript UTF-16 lengths use different units.
 
 A `completion` message contains a `response` with the session, revision, replacement range, candidates, selected index, and a `visible` flag indicating actual native popup visibility. Each candidate includes a label, description, shell-quoted insertion text, kind, and trailing-space flag.
 
@@ -33,10 +33,10 @@ The bridge forwards responses matching the latest revision. Results arriving aft
 Shell-to-bridge messages contain six NUL-delimited fields in this order.
 
 ```text
-operation, revision, cursor, cwd, buffer, selected
+operation, revision, cursor, cwd, buffer, detail
 ```
 
-Bridge-to-shell responses use `R revision start end visible count [quotedInsertion appendSpace]...`. Preference messages use `P historyEnabled popupEnabled` and reflect settings and pause state.
+The `complete-directory` operation sets `descendDirectory`. The detail field carries the selected index or Zed cursor coordinates. Bridge-to-shell responses use `R revision start end visible count [quotedInsertion insertionMode]...`. Insertion mode `1` adds a space, `0` inserts the text alone, and `d` identifies a directory. Preference messages use `P historyEnabled popupEnabled` and reflect settings and pause state.
 
 ## Popup rendering {#ポップアップの描画}
 

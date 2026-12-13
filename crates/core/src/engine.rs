@@ -135,17 +135,29 @@ impl Engine {
         };
         response.replace_start = context.start;
         response.replace_end = context.end;
-        let mut candidates = if context.words.is_empty() && !context.prefix.contains('/') {
-            self.command_candidates()
+        let directory_prefix;
+        let (mut candidates, prefix) = if request.descend_directory {
+            if context.prefix.is_empty() || request.cursor != context.end {
+                return response;
+            }
+            directory_prefix = format!("{}/", context.prefix.trim_end_matches('/'));
+            let directories_only = context.words.first().is_some_and(|word| word == "cd");
+            let candidates =
+                self.paths(&directory_prefix, Path::new(&request.cwd), directories_only);
+            (candidates, directory_prefix.as_str())
+        } else if context.words.is_empty() && !context.prefix.contains('/') {
+            (self.command_candidates(), context.prefix.as_str())
         } else {
-            self.argument_candidates(&context, Path::new(&request.cwd))
+            (
+                self.argument_candidates(&context, Path::new(&request.cwd)),
+                context.prefix.as_str(),
+            )
         };
         let mut seen = HashSet::new();
-        candidates
-            .retain(|c| rank(&c.label, &context.prefix).is_some() && seen.insert(c.label.clone()));
+        candidates.retain(|c| rank(&c.label, prefix).is_some() && seen.insert(c.label.clone()));
         candidates.sort_by(|a, b| {
-            rank(&a.label, &context.prefix)
-                .cmp(&rank(&b.label, &context.prefix))
+            rank(&a.label, prefix)
+                .cmp(&rank(&b.label, prefix))
                 .then_with(|| kind_rank(&a.kind).cmp(&kind_rank(&b.kind)))
                 .then_with(|| a.label.cmp(&b.label))
         });
@@ -248,7 +260,7 @@ impl Engine {
             if directories_only && !is_dir {
                 continue;
             }
-            let label = format!("{parent}{name}{}", if is_dir { "/" } else { "" });
+            let label = format!("{parent}{name}");
             let insert = if let Some(relative) = label.strip_prefix("~/") {
                 self.home.join(relative).to_string_lossy().into_owned()
             } else {
@@ -317,6 +329,7 @@ mod tests {
                 buffer: s.into(),
                 cursor: s.chars().count(),
                 cwd: "/nonexistent-figfig-unit-test".into(),
+                descend_directory: false,
                 terminal_pid: 0,
                 terminal_size: None,
             },

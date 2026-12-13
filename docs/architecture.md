@@ -21,13 +21,13 @@ flowchart LR
 
 プロトコルのバージョンは1。外側のメッセージは`type`によるタグ付きJSON、1行1メッセージで最大256 KiB。改行はJSON文字列内でエスケープされる。途中まで受信したフレームは読み取りFutureがキャンセルされても保持する。
 
-`complete`の`request`は`sessionId`、`revision`、`buffer`、`cursor`、`cwd`、`terminalPid`を含む。`cursor`と応答の`replaceStart`／`replaceEnd`は**Unicodeスカラー数**を単位とする0始まりの半開区間。UTF-8バイト数・JavaScriptのUTF-16長として扱わない。
+`complete`の`request`は`sessionId`、`revision`、`buffer`、`cursor`、`cwd`、`terminalPid`を含む。`descendDirectory`が有効な場合は、カーソル位置で確定したディレクトリの中を補完する。`cursor`と応答の`replaceStart`／`replaceEnd`は**Unicodeスカラー数**を単位とする0始まりの半開区間。
 
 `completion`の`response`には、セッション・更新番号、置換範囲、候補一覧、選択番号、実際にポップアップを表示できたかを示す`visible`を含む。候補には表示名、説明、引用済みの挿入文字列、種別、後置スペースの有無を持つ。
 
 ブリッジは新しい更新番号と一致する応答だけをシェルへ渡す。閉じる操作以降の遅い応答は破棄する。シェルも更新番号を確認し、候補と選択状態を保持してキー操作を即時処理する。入力欄を変更する文字列はデータとして扱い、`eval`を使用しない。
 
-シェル→ブリッジは`operation`、`revision`、`cursor`、`cwd`、`buffer`、`detail`の6フィールドをNULで区切る。`detail`は選択操作の候補番号か、Zedで補完を要求するときのカーソル位置（1始まりの行・列を`;`で区切った値）。ブリッジ→シェルは`R revision start end visible count [quotedInsertion appendSpace]...`。`P historyEnabled popupEnabled`は設定・一時停止を反映する。
+シェル→ブリッジは`operation`、`revision`、`cursor`、`cwd`、`buffer`、`detail`の6フィールドをNULで区切る。`complete-directory`操作は`descendDirectory`付きの補完要求になる。`detail`は選択操作の候補番号か、Zedで補完を要求するときのカーソル位置（1始まりの行・列を`;`で区切った値）。ブリッジ→シェルは`R revision start end visible count [quotedInsertion insertionMode]...`で、挿入モードは`1`が後置スペース、`0`が文字列のみ、`d`がディレクトリ。`P historyEnabled popupEnabled`は設定・一時停止を反映する。
 
 ## ポップアップの描画
 

@@ -30,9 +30,9 @@ describe("Popup", () => {
     expect(screen.getByRole("listbox")).not.toHaveAttribute("aria-activedescendant");
   });
   it("shows folder metadata when the selected directory has no description", () => {
-    const candidate = { label: "articles/", description: "", insertText: "articles/", kind: "directory", appendSpace: false };
+    const candidate = { label: "articles", description: "", insertText: "articles", kind: "directory", appendSpace: false };
     render(<Popup completion={{ ...emptyPopup, candidates: [candidate] }} />);
-    expect(screen.getByRole("option", { name: "articles/" })).toHaveAccessibleDescription("folder");
+    expect(screen.getByRole("option", { name: "articles" })).toHaveAccessibleDescription("folder");
     expect(screen.getByText("folder")).toBeVisible();
   });
 });

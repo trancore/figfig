@@ -68,7 +68,7 @@ Use `figfig start` and `figfig stop` to manage the helper manually. Opening a ne
 | Esc | Dismiss the popup | Original zsh action |
 | → at the end of the line | Accept the history suggestion | Original zsh action |
 
-**Press Enter once to insert the selected suggestion and again to run the command.** After insertion or dismissal, the popup stays closed until you edit the input.
+Tab or Enter inserts the selected suggestion. When there are more suggestions at the new cursor position, they appear automatically. Press Enter when the list is empty, or press Esc and then Enter, to run the command. A directory is inserted as `src`, and selecting a child extends it to a path such as `src/components`.
 
 Tab returns to its original zsh behavior when the popup is disabled, figfig is paused, or the helper disconnects.
 

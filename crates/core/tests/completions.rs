@@ -8,13 +8,14 @@ fn request(cwd: &std::path::Path, buffer: &str) -> CompletionRequest {
         buffer: buffer.into(),
         cursor: buffer.chars().count(),
         cwd: cwd.to_string_lossy().into(),
+        descend_directory: false,
         terminal_pid: 0,
         terminal_size: None,
     }
 }
 
 #[test]
-fn filesystem_candidates_are_literal_and_directories_stay_open() {
+fn filesystem_candidates_are_literal_and_directory_names_have_no_trailing_slash() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("日本 語.txt"), "").unwrap();
     fs::create_dir(dir.path().join("日本 folder")).unwrap();
@@ -28,7 +29,46 @@ fn filesystem_candidates_are_literal_and_directories_stay_open() {
     assert!(file.append_space);
     let cd = Engine::new().complete(&request(dir.path(), "cd 日本"), 10);
     assert_eq!(cd.candidates.len(), 1);
+    assert_eq!(cd.candidates[0].label, "日本 folder");
+    assert_eq!(cd.candidates[0].insert_text, "'日本 folder'");
     assert!(!cd.candidates[0].append_space);
+}
+
+#[test]
+fn directory_followup_completes_children_without_a_typed_slash() {
+    let dir = tempfile::tempdir().unwrap();
+    let parent = dir.path().join("日本 folder");
+    fs::create_dir_all(parent.join("components")).unwrap();
+    fs::write(parent.join("memo.txt"), "").unwrap();
+    let engine = Engine::new();
+    let mut cd = request(dir.path(), "cd '日本 folder' ; echo keep");
+    cd.cursor = "cd '日本 folder'".chars().count();
+    cd.descend_directory = true;
+    let response = engine.complete(&cd, 10);
+    assert_eq!(
+        (response.replace_start, response.replace_end),
+        (3, cd.cursor)
+    );
+    assert_eq!(response.candidates.len(), 1);
+    let child = &response.candidates[0];
+    assert_eq!(child.label, "日本 folder/components");
+    assert_eq!(child.insert_text, "'日本 folder/components'");
+    assert!(!child.append_space);
+
+    let mut cat = request(dir.path(), "cat '日本 folder'");
+    cat.descend_directory = true;
+    let response = engine.complete(&cat, 10);
+    let file = response
+        .candidates
+        .iter()
+        .find(|candidate| candidate.label == "日本 folder/memo.txt")
+        .unwrap();
+    assert_eq!(file.insert_text, "'日本 folder/memo.txt'");
+    assert!(file.append_space);
+
+    let mut empty = request(dir.path(), "cd '日本 folder/components'");
+    empty.descend_directory = true;
+    assert!(engine.complete(&empty, 10).candidates.is_empty());
 }
 
 #[test]

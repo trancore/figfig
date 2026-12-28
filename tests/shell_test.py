@@ -146,6 +146,26 @@ class ShellIntegration(unittest.TestCase):
         output = self.shell.wait_output(b"FIGFIG_PROMPT> ")
         self.assertIn(b"\r\nfigfig_one\r\n", output)
 
+    def assert_package_script_executes_after(self, accept_key):
+        (self.directory / "package.json").write_text(
+            '{"scripts":{"dev":"echo dev","dev:ui":"echo ui"}}'
+        )
+        self.shell.send('pnpm() { print -r -- "pnpm fixture: $*"; }\r')
+        self.shell.wait_output(b"FIGFIG_PROMPT> ")
+
+        self.shell.send("pnpm run ")
+        self.shell.wait_state(lambda text, visible: (text, visible) == ("pnpm run ", "1"))
+
+        self.shell.send(accept_key + b"\r")
+        output = self.shell.wait_output(b"FIGFIG_PROMPT> ")
+        self.assertEqual(output.count(b"\r\npnpm fixture: run dev\r\n"), 1)
+
+    def test_enter_accepts_script_and_next_enter_executes(self):
+        self.assert_package_script_executes_after(b"\r")
+
+    def test_tab_accepts_script_and_next_enter_executes(self):
+        self.assert_package_script_executes_after(b"\t")
+
     def test_arrows_choose_the_second_candidate_and_tab_inserts(self):
         self.shell.send("echo fig")
         self.shell.wait_state(lambda _, visible: visible == "1")
@@ -162,6 +182,7 @@ class ShellIntegration(unittest.TestCase):
 
     def test_tab_then_enter_accept_consecutive_completions(self):
         (self.directory / "package.json").write_text('{"scripts":{"build:fixture":"echo fixture"}}')
+        (self.directory / "input.txt").touch()
         self.shell.send("yarn ru")
         self.shell.wait_state(lambda text, visible: (text, visible) == ("yarn ru", "1"))
 
@@ -173,8 +194,15 @@ class ShellIntegration(unittest.TestCase):
         self.shell.wait_state(lambda text, visible: (text, visible) == ("yarn run ", "1"))
 
         self.shell.send("\r")
-        self.completion_for("yarn run build:fixture ")
-        self.shell.wait_state(lambda text, _: text == "yarn run build:fixture ")
+        accepted = "yarn run build:fixture "
+        self.shell.wait_state(lambda text, visible: (text, visible) == (accepted, "0")
+                              and "waiting=0" in self.shell.probe.read_text())
+
+        argument = accepted + "./in"
+        self.shell.send("./in")
+        request = self.completion_for(argument)
+        self.assertEqual(request["cursor"], len(argument))
+        self.shell.wait_state(lambda text, visible: (text, visible) == (argument, "1"))
 
     def test_directory_acceptance_continues_without_inserting_a_trailing_slash(self):
         (self.directory / "日本 folder" / "components").mkdir(parents=True)

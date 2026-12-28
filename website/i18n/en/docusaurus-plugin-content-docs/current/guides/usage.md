@@ -20,6 +20,8 @@ The popup uses a fixed dark palette. Icon shapes also identify candidate types, 
 
 If there are more suggestions at the new cursor position, they appear automatically after insertion. For example, after accepting `cd src`, you can select a child to extend the path to `cd src/components`.
 
+Accepting a pnpm, npm, or Yarn script closes the popup. Press Enter to run the command. Typing an argument resumes completion.
+
 Press Enter to run the command once the list is empty. While suggestions are visible or loading, press Esc first and then Enter. Editing the input resumes suggestions after Esc.
 
 While the figfig popup is enabled, pressing Tab with no visible suggestions leaves the input unchanged. Tab uses your original zsh binding when the popup is disabled, figfig is paused, or the helper disconnects.

@@ -142,12 +142,12 @@ fn write_shell_response(response: &CompletionResponse) -> Result<()> {
     for candidate in &response.candidates {
         // quote twice: the first represents shell insertion, the second is transport.
         words.push(figfig_core::parser::shell_quote(&candidate.insert_text));
-        let insertion_mode = if candidate.kind == "directory" {
-            "d"
-        } else if candidate.append_space {
-            "1"
-        } else {
-            "0"
+        let insertion_mode = match (candidate.kind.as_str(), candidate.append_space) {
+            ("directory", _) => "d",
+            ("script", true) => "s1",
+            ("script", false) => "s0",
+            (_, true) => "1",
+            (_, false) => "0",
         };
         words.push(insertion_mode.into());
     }

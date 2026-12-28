@@ -207,7 +207,7 @@ _figfig_accept() {
   local -i old_cursor=$CURSOR skip_separator=0
   (( _figfig_start > 0 )) && left=${BUFFER[1,$_figfig_start]}
   (( _figfig_end < ${#BUFFER} )) && right=${BUFFER[$(( _figfig_end + 1 )),-1]}
-  if [[ $mode == 1 ]]; then
+  if [[ $mode == 1 || $mode == s1 ]]; then
     if [[ $right == ' '* || $right == $'\t'* ]]; then
       skip_separator=1
     else
@@ -221,7 +221,8 @@ _figfig_accept() {
   _figfig_hide
   if [[ $mode == d ]]; then
     _figfig_followup=complete-directory
-  elif [[ $BUFFER != "$old_buffer" || $CURSOR != $old_cursor ]]; then
+  # Skip automatic follow-up for scripts so the next Enter runs the command.
+  elif [[ $mode != s[01] && ( $BUFFER != "$old_buffer" || $CURSOR != $old_cursor ) ]]; then
     _figfig_followup=complete
   fi
   if [[ -n $_figfig_followup ]] && (( _figfig_write_fd >= 0 )); then
